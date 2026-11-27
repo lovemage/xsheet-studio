@@ -5,7 +5,7 @@ import { spriteAsync, pending } from "./assets.js";
 import { setupStage, renderStage, resizeStage, initPointer, setExplode } from "./stage.js";
 import { drawSheet, initSheet, resizeSheet, setView } from "./timeline.js";
 import { buildPanel, refreshFiles, syncPanel, loadVariants } from "./panel.js";
-import { startAudio, stopAudio, preload } from "./audio.js";
+import { startAudio, stopAudio, preload, audioMissing, loadAudioFor } from "./audio.js";
 import { normalize } from "./timing.js";
 
 let clock = null;
@@ -33,18 +33,28 @@ const status = (m) => ($("#status").textContent = m);
 
 // ------------------------------------------------------------------ playback
 const loopRange = () => [S.inT ?? 0, S.outT ?? S.P.duration];
-function play() {
+let playToken = 0;
+async function play() {
   if (S.playing) return;
   const [a, b] = loopRange();
   if (S.loop && (S.t < a || S.t >= b - 0.02)) S.t = a;
   if (S.t >= S.P.duration - 0.02) S.t = 0;
-  S.playing = true; $("#btnPlay").textContent = "❚❚";
+  S.playing = true; $("#btnPlay").textContent = "❚❚"; clock = null;
+  const tok = ++playToken;
+  if ($("#chkVoice").checked && audioMissing(S.P).length) {      // never start with silent lines
+    status(tr("載入聲音中…", "Loading audio…"));
+    await loadAudioFor(S.P);
+    if (tok !== playToken || !S.playing) return;
+    status(tr("聲音已載入", "Audio loaded"));
+  }
   clock = startAudio(S.t, $("#chkVoice").checked);
 }
-function pause() { S.playing = false; $("#btnPlay").textContent = "▶"; stopAudio(); }
+function pause() { S.playing = false; playToken++; clock = null; $("#btnPlay").textContent = "▶"; stopAudio(); }
+/* the scheduled audio belongs to the old version: restart it from the playhead after an edit */
+function restartAudio() { if (!S.playing) return; const t = S.t; pause(); S.t = t; play(); }
 export function seek(t) { const was = S.playing; if (was) pause(); S.t = clamp(t, 0, S.P.duration); S.need = true; if (was) play(); }
 function loop() {
-  if (S.playing) {
+  if (S.playing && clock) {
     S.t = clock(); const [a, b] = loopRange();
     if (S.loop && S.t >= b) { pause(); S.t = a; play(); }
     else if (S.t >= S.P.duration) { S.t = S.P.duration; pause(); }
@@ -137,7 +147,8 @@ function wire() {
   sp.addEventListener("pointermove", (ev) => { if (dy != null) apply(dy - ev.clientY); });
   sp.addEventListener("pointerup", () => { dy = null; sp.classList.remove("on"); });
   sp.addEventListener("dblclick", () => apply(240));
-  on("changed", () => { $("#dirty").hidden = false; $("#ptitle").textContent = S.P.title; });
+  on("changed", (o) => { $("#dirty").hidden = false; $("#ptitle").textContent = S.P.title; if (o.structure || o.audio) restartAudio(); });
+  on("selectionEdited", restartAudio);          // a line / clip was dragged on the timesheet
   on("dropAsset", async ({ rel, x, y }) => {
     const sp2 = await spriteAsync(rel); if (!sp2 || sp2.missing) return;
     const scale = +Math.min(1, (S.P.size[1] * 0.3) / sp2.h).toFixed(3), id = "prop" + (S.P.props.length + 1) + "_" + Date.now().toString(36).slice(-3);

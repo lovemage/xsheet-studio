@@ -4,7 +4,7 @@ import { $, el, clamp, rgbHex, hexRgb, slug, stem, deep, merge } from "./util.js
 import { sprite, spriteAsync, url, forget } from "./assets.js";
 import { items, setExplode, stageSize } from "./stage.js";
 import { charColor } from "./timeline.js";
-import { forgetAudio, preload } from "./audio.js";
+import { forgetAudio, preload, audioMissing, loadAudioFor } from "./audio.js";
 import * as T from "./timing.js";
 
 let TAB = "scene", SYNC = [];
@@ -105,6 +105,8 @@ async function applyVariant(slot, opt) {
   const todo = rels.filter((r) => !sprite(r)); let n = 0;
   if (todo.length) $("#status").textContent = tr(`載入模板圖片… 0/${todo.length}`, `Loading template images… 0/${todo.length}`);
   await Promise.all(todo.map((r) => spriteAsync(r).finally(() => ($("#status").textContent = tr(`載入模板圖片… ${++n}/${todo.length}`, `Loading template images… ${n}/${todo.length}`)))));
+  const aud = audioMissing(next); let m = 0;          // the new script's voice lines, so playback can switch over seamlessly
+  if (aud.length) await loadAudioFor(next, () => ($("#status").textContent = tr(`載入模板聲音… ${++m}/${aud.length}`, `Loading template audio… ${m}/${aud.length}`)));
   pushUndo(); for (const [sl, o] of steps) { merge(S.P, o.patch || {}); (S.P.variants ||= {})[sl.id] = o.id; }
   T.normalize(S.P); preload(); changed({ structure: true });
   $("#status").textContent = tr("已套用模板：", "Template applied: ") + nm(slot.name) + " → " + nm(opt.name) +

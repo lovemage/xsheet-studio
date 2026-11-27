@@ -19,6 +19,15 @@ export function buffer(rel) {
 }
 export const bufferAsync = (rel) => { buffer(rel); const b = BUF.get(rel); return Promise.resolve(b); };
 export function forgetAudio(rel) { BUF.delete(rel); }
+/* every audio file a project needs (voice lines + sound effects) */
+export function audioRels(P) {
+  const out = P.dialogue.map((ln) => ln.audio).filter(Boolean);
+  for (const C of Object.values(P.characters)) for (const A of Object.values(C.actions)) if (A.sfx && A.sfx.src) out.push(A.sfx.src);
+  return [...new Set(out)];
+}
+export const audioMissing = (P) => audioRels(P).filter((r) => !buffer(r));
+/* wait until all of them are decoded (missing files resolve to null instead of hanging) */
+export const loadAudioFor = (P, onEach) => Promise.all(audioMissing(P).map((r) => bufferAsync(r).catch(() => null).finally(() => onEach && onEach())));
 export function preload() {
   for (const ln of S.P.dialogue) buffer(ln.audio);
   for (const C of Object.values(S.P.characters)) for (const A of Object.values(C.actions)) if (A.sfx) buffer(A.sfx.src);
