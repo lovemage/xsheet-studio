@@ -1,0 +1,150 @@
+# xsheet-studio
+
+**Turn AI-generated *still images* into cel animation you can actually direct.**
+Stop re-rolling video models: characters, sets, light, weather, blocking and even the script become sliders and swappable templates.
+
+[中文說明](README.md)
+
+![editor](docs/editor.jpg)
+
+---
+
+## Why?
+
+Video models (Sora, Kling, Runway, Veo…) are impressive, but for short pieces with a story, dialogue and many rounds of notes, the same problems keep coming back:
+characters look different from shot to shot, clothes change, backgrounds drift, lips don't match the voice, and every small fix means regenerating the whole clip and hoping for a better roll.
+
+xsheet-studio does it the way Japanese TV animation has for decades, with an exposure sheet (X-sheet) and layered cels.
+**AI only paints the still, layered artwork and the voices. Code does the moving.**
+
+### 1. Everything is controllable, with no re-rolling
+Position, size, layer order, colour, ambient light, weather (sunny / dusk / rain / night / rainy night), camera moves, when each action starts: all of it is a parameter.
+**Drag a slider or a clip and see the result immediately.** You never go back to a video model to hope the next generation is better.
+
+### 2. Characters and sets stay exactly the same
+A character *is* its set of drawings, and the background *is* one image.
+**No face drift, no costume changes, no extra fingers, no wobbling background.** Second 1 and second 60 show the same person, and so do episode 1 and episode 10.
+
+### 3. One set of assets, hundreds of versions
+
+![each script with its default combination, all from one set of assets](docs/variants.png)
+
+A scene can become a **template**. Swap the script, the weather, the shop front, the flag, a character's look, the cat for a dog, or the clerk for someone else, with one click each, and mix them freely.
+Each script comes with its own **default combination** (the checkout script, for example, defaults to night, the Japanese wood stand and the glam customer), and every slot can still be changed afterwards.
+The example ships with 4 scripts × 5 weathers × 4 shop fronts × 3 flags × 4 customer looks × 3 animals × 2 clerks: **5,760 combinations**, each one ready to export.
+
+### 4. Lip-sync is exact and stays exact
+The voice track is the master clock. Mouth shapes (closed / half / open) are computed from loudness and aligned frame by frame.
+Moving characters, changing the weather or adding props never breaks the sync.
+
+### 5. Bring any TTS and any image AI
+- **Voice**: your own recordings or any TTS (ElevenLabs, MiniMax, Azure, OpenAI, GPT-SoVITS…). Drop the audio file in and **the alignment and mouth shapes are done for you**.
+  The example uses **MiniMax speech-2.8-hd** preset voices on [fal.ai](https://fal.ai), and a one-line generator is included.
+- **Images**: Midjourney, GPT image, Gemini, Flux, Stable Diffusion, Codex… whatever you like.
+xsheet-studio is just the skeleton. **The assets, characters, sets and style are yours.**
+
+### 6. Fixed cost, free iterations
+Each character is generated once: a base drawing, mouth and blink variants, and a few action sequences. After that, hundreds of revisions happen locally in real time with zero API cost.
+
+### 7. Same project, same output, every time
+One `project.json` describes the whole piece and always renders the same frames (even the raindrops). Put it in git, collaborate, and come back to it months later.
+
+### 8. Not limited by video-model resolution or length
+Native 1080p (or any size) at 30 / 60 fps, with none of the AI-video flicker or smear, and no "a few seconds per clip" limit.
+
+### 9. Landscape or vertical
+The same project exports 16:9 or **9:16 vertical** (Shorts / Reels / TikTok). In vertical mode the camera **automatically frames whoever is speaking**, pans smoothly when the speaker changes and cuts to reactions such as the speechless smile. Zoom, pan time and subtitle position are adjustable.
+
+### 10. Keeps the hand-made feel
+Drawings change "on twos" like traditional animation, while camera, light and cloth move smoothly at full frame rate, exactly as TV anime does.
+
+> Great for dialogue sketches, short comedy series, explainer characters, VTuber-style shorts and ads.
+> Not meant to do alone: big camera rotations or complex full-body action and physics. Make those shots with a video model and bring them in as a layer (planned).
+
+---
+
+## Quick start
+
+You need Python 3.9+, [ffmpeg](https://ffmpeg.org/) on PATH, and Chrome, Edge or Firefox.
+
+```bash
+git clone https://github.com/lovemage/xsheet-studio.git
+cd xsheet-studio
+pip install -r requirements.txt
+python -m xsheet serve examples/milk-tea
+```
+
+The editor opens at `http://127.0.0.1:8765/`.
+- Press Space to play.
+- Drag the characters around.
+- In **Scene → Templates**, switch the script or the weather, or turn the cat into a shiba.
+- Pull the Explode slider to see the layers in 3D.
+
+**Export MP4** writes the video to `examples/milk-tea/out/`. On Windows you can also double-click `start.bat`.
+
+### Templates in the example
+
+| Slot | Options |
+|---|---|
+| Script | The ordering exam / Too-embarrassing drink names / Everything is sold out / The checkout gauntlet (each with its own defaults) |
+| Weather & time | Sunny / Dusk / Rain / Night / Rainy night |
+| Shop front | Classic stand / Japanese wood / Retro night market / Modern café |
+| Flag | Iced bubble tea / Boba milk tea / Coconut jelly |
+| Customer look | Ponytail & blue shirt / Pink bob & yellow hoodie / Harajuku decora / Glam influencer |
+| Passing animal | Orange cat / Black cat / Shiba inu |
+| Clerk | Man (cap, green apron) / Woman (bandana, brick-red apron; the voice is swapped too) |
+
+```bash
+python -m xsheet render examples/milk-tea --variant script=s3 --variant weather=rainy_night --variant pet=shiba
+```
+
+### Make your own
+
+```bash
+python -m xsheet new my-scene
+python -m xsheet serve my-scene
+```
+
+1. **Images**: see the [AI image guide](docs/ai-image-guide.en.md). You need a base drawing per character plus mouth and blink edits, a few frames per action on the same canvas, and a background with no people in it.
+2. **Assets → New character**: drop all of a character's images at once. They are grouped by file name:
+   ```
+   stand_closed / stand_half / stand_open / stand_blink  → ☺ default face
+   smile_closed, smile_open …                       → ☺ smile
+   walk_01 … walk_08                                → ▶ walk
+   wave_a, wave_b                                   → ▶ wave
+   ```
+3. **Lines**: pick a speaker, type the subtitle and choose the audio file. Mouth shapes are computed automatically.
+4. **Block it**: double-click a character's track on the timesheet to drop in an action or face clip. Drag clips to move them and drag their edges to trim. Tick *Move* on a clip to slide a character in from off-screen.
+5. **Tune**: position, size, weather, light, camera…
+6. **Templates (optional)**: list the swappable parts in `variants.json`. See [project format](docs/project-format.md#variantsjson--templates).
+7. **Export MP4.**
+
+### CLI
+
+```bash
+python -m xsheet render my-scene --fps 30
+python -m xsheet render my-scene --preview 3.5 12
+python -m xsheet render my-scene --variant weather=night
+python -m xsheet render my-scene --vertical            # 9:16, the camera follows the speaker
+python -m xsheet build  my-scene --layout --blinks   # re-measure lines, lay them out, make blinks
+python -m xsheet tts    my-scene                     # optional: fal.ai MiniMax voices (needs FAL_KEY)
+```
+
+---
+
+## How it works
+
+- **Two clocks**: drawings change on a 12 fps clock (on twos), while camera, light, cloth and slides use real time and stay smooth at 30 or 60 fps.
+- **Editor = renderer**: the browser preview is a line-by-line port of `xsheet/render.py`, so what you see is what you export.
+- **Halo clean-up**: the semi-transparent fringe that AI cut-outs often have is removed on load.
+- **Shared light**: every cel is multiplied by one ambient colour, then graded over time with sun dapple and lamp glow, so characters sit *in* the scene instead of looking pasted on.
+
+Format reference: [docs/project-format.md](docs/project-format.md)
+
+## Example assets
+
+The images in `examples/milk-tea/` were generated with an OpenAI image model (via Codex CLI). The voices are MiniMax speech-2.8-hd presets via fal.ai. They are included for demonstration.
+
+## License
+
+The code is under the MIT License (see [LICENSE](LICENSE)).

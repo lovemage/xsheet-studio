@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xsheet-studio</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <div class="dots"><i></i><i></i><i></i></div>
+  <div class="title"><span id="ptitle">xsheet-studio</span><span class="ext">.xsheet</span></div>
+  <span class="badge" data-zh="🔒 聲音鎖定" data-en="🔒 voice-locked" title="The voice track is the master clock"></span>
+  <span id="dirty" class="dirty" hidden data-zh="● 未儲存" data-en="● unsaved"></span>
+  <div class="spacer"></div>
+  <button id="btnLang">EN</button>
+  <button id="btnUndo" data-zh="↶ 復原" data-en="↶ Undo"></button>
+  <button id="btnRedo" data-zh="↷" data-en="↷"></button>
+  <button id="btnReload" data-zh="重新載入" data-en="Reload"></button>
+  <button id="btnSave" class="primary" data-zh="儲存" data-en="Save"></button>
+  <select id="aspect" title="16:9 / 9:16">
+    <option value="16:9">16:9</option>
+    <option value="9:16" data-zh="9:16 直式" data-en="9:16 vertical">9:16</option>
+  </select>
+  <select id="exportFps" title="fps">
+    <option value="30">30 fps</option>
+    <option value="24">24 fps</option>
+    <option value="60">60 fps</option>
+  </select>
+  <button id="btnExport" class="accent" data-zh="匯出 MP4" data-en="Export MP4"></button>
+  <div id="tc" class="tc">00:00.00</div>
+</header>
+
+<main id="main">
+  <section id="stageCol">
+    <div id="stageWrap">
+      <div id="stage">
+        <canvas id="view"></canvas>
+        <div id="rig"></div>
+        <div id="dropHint" data-zh="放開即加入素材" data-en="Drop to add"></div>
+      </div>
+    </div>
+    <div id="transport">
+      <button id="btnPlay" class="play">▶</button>
+      <button id="btnPrev" title="←">◀︎|</button>
+      <button id="btnNext" title="→">|▶︎</button>
+      <label class="chk"><input type="checkbox" id="chkVoice" checked> <span data-zh="聲音" data-en="Sound"></span></label>
+      <span class="sep"></span>
+      <label class="chk" title="L"><input type="checkbox" id="chkLoop"> <span data-zh="循環" data-en="Loop"></span></label>
+      <button id="btnIn" title="I" data-zh="[ 入點" data-en="[ In"></button>
+      <button id="btnOut" title="O" data-zh="出點 ]" data-en="Out ]"></button>
+      <button id="btnClrLoop" title="✕">✕</button>
+      <span id="loopInfo" class="loopinfo"></span>
+      <span id="status" class="status"></span>
+    </div>
+  </section>
+  <aside id="panel"></aside>
+</main>
+
+<div id="splitter"></div>
+<footer id="sheet">
+  <div id="sheetTools">
+    <button id="zoomOut">−</button>
+    <span id="zoomInfo"></span>
+    <button id="zoomIn">＋</button>
+    <button id="zoomFit" data-zh="全部" data-en="All"></button>
+  </div>
+  <canvas id="ts"></canvas>
+  <div id="tip" hidden></div>
+</footer>
+
+<div id="exportBox" hidden>
+  <div class="ex-title" data-zh="匯出 MP4" data-en="Export MP4"></div>
+  <div id="exStage"></div>
+  <div class="bar"><div id="exBar"></div></div>
+  <div id="exMsg"></div>
+  <button id="exClose" data-zh="關閉" data-en="Close"></button>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

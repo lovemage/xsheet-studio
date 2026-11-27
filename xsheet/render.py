@@ -1,0 +1,333 @@
+# -*- coding: utf-8 -*-
+"""Render a project to PNG frames + MP4.
+
+    python -m xsheet render examples/milk-tea                 # native 30 fps (default)
+    python -m xsheet render examples/milk-tea --fps 24
+    python -m xsheet render examples/milk-tea --preview 3.5 20  # just these timestamps -> out/preview_*.png
+
+Layers: background -> characters / props / occluders by z -> light pass (grade, dapple, lamps, haze,
+vignette) -> rain -> camera crop -> subtitles.  editor/js/stage.js mirrors this file."""
+import math, os, shutil, subprocess, sys
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
+
+from . import project as prj, timing as T
+from .prng import mulberry32
+
+
+# ------------------------------------------------------------------ sprites
+def clean(im):
+    """Kill the soft glow halo AI images often have: hard-ish alpha + 1 px erosion."""
+    r, g, b, a = im.split()
+    a = a.point(lambda v: 0 if v < 110 else 255 if v > 200 else int((v - 110) * 255 / 90))
+    a = a.filter(ImageFilter.MinFilter(3))
+    return Image.merge("RGBA", (r, g, b, a))
+
+
+def tint(im, rgb, amt):
+    if amt <= 0:
+        return im
+    base = im.convert("RGB")
+    out = Image.blend(base, ImageChops.multiply(base, Image.new("RGB", im.size, tuple(rgb))), amt)
+    out.putalpha(im.getchannel("A"))
+    return out
+
+
+def bbox_anchor(im):
+    a = np.array(im.getchannel("A")) > 128
+    ys, xs = np.nonzero(a)
+    if not len(xs):
+        return im.width / 2, im.height
+    return (xs.min() + xs.max()) / 2, ys.max()
+
+
+class Renderer:
+    def __init__(self, project_dir, variants=None):
+        self.dir = os.path.abspath(project_dir)
+        self.P = P = prj.load(self.dir)
+        if variants:
+            prj.apply_variants(P, self.dir, variants)
+        self.W, self.H = P["size"]; self.fps = P["fps"]
+        self.cache = {}
+        self._bg(); self._light_tex(); self._rain_tex()
+        fonts = [P["subtitles"].get("font"), r"C:\Windows\Fonts\msjhbd.ttc", r"C:\Windows\Fonts\msjh.ttc",
+                 "/System/Library/Fonts/PingFang.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+                 "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc"]
+        self.font = None
+        for f in fonts:
+            if f and os.path.exists(f if os.path.isabs(f) else os.path.join(self.dir, f)):
+                self.font = ImageFont.truetype(f if os.path.isabs(f) else os.path.join(self.dir, f), P["subtitles"]["size"]); break
+        if not self.font:
+            self.font = ImageFont.load_default()
+
+    def path(self, rel):
+        return os.path.join(self.dir, rel)
+
+    def sprite(self, rel, scale, tint_amt=1.0):
+        key = (rel, scale, tint_amt)
+        if key not in self.cache:
+            im = clean(Image.open(self.path(rel)).convert("RGBA"))
+            im = im.resize((max(1, round(im.width * scale)), max(1, round(im.height * scale))), Image.LANCZOS)
+            L = self.P["light"]
+            im = tint(im, L["rgb"], L["amount"] * tint_amt)
+            self.cache[key] = (im, bbox_anchor(im))
+        return self.cache[key]
+
+    def cel(self, cid, name):
+        C = self.P["characters"][cid]
+        return self.sprite(C["cels"][name], C["scale"])
+
+    def action_anchor(self, cid, action):
+        key = ("anchor", cid, action)
+        if key not in self.cache:
+            A = self.P["characters"][cid]["actions"][action]
+            anc = [self.cel(cid, f)[1] for f in A["frames"]]
+            ys = sorted(a[1] for a in anc)
+            self.cache[key] = (float(np.mean([a[0] for a in anc])), float(np.median(ys)))
+        return self.cache[key]
+
+    # -------------------------------------------------------------- background & occluders
+    def _bg(self):
+        W, H = self.W, self.H
+        bg = self.P.get("background")
+        self.bg = (Image.open(self.path(bg)).convert("RGBA").resize((W, H), Image.LANCZOS) if bg and os.path.exists(self.path(bg))
+                   else Image.new("RGBA", (W, H), (40, 44, 52, 255)))
+        self.occ = {}
+        for o in self.P["occluders"]:
+            m = Image.new("L", (W, H), 0)
+            ImageDraw.Draw(m).polygon([tuple(p) for p in o["poly"]], fill=255)
+            lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); lay.paste(self.bg, (0, 0), m)
+            self.occ[o["id"]] = lay
+
+    # -------------------------------------------------------------- light pass textures
+    def _light_tex(self):
+        W, H, LG = self.W, self.H, self.P["look"]
+        rng = np.random.default_rng(3)
+        n = Image.fromarray((rng.random((H // 8 + 40, W // 8 + 100)) * 255).astype(np.uint8))
+        n = n.filter(ImageFilter.GaussianBlur(2.2)).resize(((W // 8 + 100) * 8, (H // 8 + 40) * 8), Image.BICUBIC)
+        self.noise = np.asarray(n).astype(np.float32) / 255.0
+        m = np.zeros((H, W), np.float32); x0, y0, x1, y1 = LG["dapple_box"]; m[y0:y1, x0:x1] = 1
+        self.dap = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(60))) / 255.0
+        YY, XX = np.mgrid[0:H, 0:W].astype(np.float32)
+        self.lamp = np.zeros((H, W), np.float32)
+        for (lx, ly, r, k) in LG["lamps"]:
+            self.lamp += k * np.exp(-(((XX - lx) / r) ** 2 + ((YY - ly) / (r * 0.8)) ** 2))
+        d = np.sqrt(((XX - W / 2) / (W / 2)) ** 2 + ((YY - H / 2) / (H / 2)) ** 2) / math.sqrt(2)
+        v = np.clip((d - 0.3) / 0.7, 0, 1); self.vig = v * v * (3 - 2 * v)
+
+    def light_pass(self, img, t):
+        LG, W, H = self.P["look"], self.W, self.H
+        a = np.asarray(img.convert("RGB")).astype(np.float32) / 255.0
+        p = T.smooth(t / self.P["duration"])
+        a = a * (np.array(LG["golden_gain"]) * (1 - p) + np.array(LG["dusk_gain"]) * p)
+        if LG["dapple_amount"] > 0:
+            ox = 160 + 28 * math.sin(0.55 * t) + 6 * t; oy = 120 + 14 * math.sin(0.41 * t + 1.1)
+            n = self.noise[int(oy):int(oy) + H, int(ox):int(ox) + W]
+            dap = np.clip((n - 0.50) * 7, 0, 1) * self.dap * LG["dapple_amount"] * (1 - p) ** 1.3
+            a = 1 - (1 - a) * (1 - dap[..., None] * np.array(LG["sun_rgb"]) / 255.0)
+        flick = 1 + 0.035 * math.sin(13.1 * t) * math.sin(7.7 * t + 0.4)
+        la = (LG["lamp_min"] + (LG["lamp_max"] - LG["lamp_min"]) * p) * flick
+        if la > 0 and LG["lamps"]:
+            a = a + self.lamp[..., None] * la * np.array(LG["lamp_rgb"]) / 255.0
+        if LG["saturation"] != 1.0:
+            lum = (a @ np.array([0.299, 0.587, 0.114], np.float32))[..., None]
+            a = lum + (a - lum) * LG["saturation"]
+        if LG["haze"] > 0:
+            a = a * (1 - LG["haze"]) + np.array(LG["haze_rgb"]) / 255.0 * LG["haze"]
+        if LG["vignette"] > 0:
+            a = a * (1 - LG["vignette"] * self.vig)[..., None]
+        return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), "RGB").convert("RGBA")
+
+    # -------------------------------------------------------------- rain
+    def _rain_tex(self):
+        W, H = self.W, self.H
+        r = mulberry32(21); self.drops = []
+        for _ in range(900):
+            z = 0.35 + 0.65 * r()
+            self.drops.append((z, -300 + (W + 600) * r(), r(), (1500 + 900 * r()) * z, (28 + 50 * r()) * z,
+                               (0.18 + 0.4 * r()) * z, 1 if z < 0.75 else 2))
+        self.splash = [(W * r(), H * 0.87 + H * 0.13 * r(), 0.35 + 0.5 * r(), r()) for _ in range(120)]
+
+    def rain_layer(self, t):
+        WX, W, H = self.P["weather"], self.W, self.H
+        if WX["rain"] <= 0:
+            return None
+        lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+        wind, sp, rgb = WX["rain_wind"], WX["rain_speed"], tuple(WX["rain_rgb"])
+        for z, x0, ph, v, ln, al, wd in self.drops[:round(WX["rain"] * len(self.drops))]:
+            span = H + ln + 60
+            y = (ph * span + v * sp * t) % span - ln - 30; x = x0 + wind * y
+            d.line([(x, y), (x + wind * ln, y + ln)], fill=rgb + (int(al * 255),), width=wd)
+        for sx, sy, per, ph in self.splash[:round(WX["rain"] * len(self.splash) * WX["splash"])]:
+            c = (t / per + ph) % 1
+            if c < 0.18:
+                k = c / 0.18; rx = 4 + 10 * k; ry = rx * 0.35
+                d.ellipse((sx - rx, sy - ry, sx + rx, sy + ry), outline=rgb + (int((1 - k) * 130),), width=1)
+        return lay
+
+    # -------------------------------------------------------------- flag / cloth flutter (prop.flutter)
+    def flutter(self, pr, t):
+        key = ("flutter", pr["id"])
+        if key not in self.cache:
+            im, _ = self.sprite(pr["src"], pr["scale"], pr.get("tint", 1.0))
+            F = pr["flutter"]; s = pr["scale"]
+            A = np.asarray(im).astype(np.float32); fh, fw = A.shape[:2]
+            YY, XX = np.mgrid[0:fh, 0:fw].astype(np.float32)
+            pole = F["pole_x"] * s; cw = max(1.0, F["cloth_right"] * s - pole)
+            u = np.clip((XX - pole) / cw, 0, 1)
+            v = np.clip((YY - F["cloth_top"] * s) / ((F["cloth_bottom"] - F["cloth_top"]) * s), 0, 1)
+            cl = ((XX > pole + 3) & (YY < F["cloth_bottom"] * s + 4)).astype(np.float32)
+            self.cache[key] = (A, XX, YY, u, v, cl)
+        A, XX, YY, u, v, cl = self.cache[key]; fh, fw = A.shape[:2]
+        w = 2 * math.pi
+        ph = w * (1.3 * t) - u * 5.0 - v * 2.2
+        gust = (0.75 + 0.25 * math.sin(w * 0.23 * t)) * pr["flutter"].get("wind", 1.0)
+        dx = cl * gust * (u ** 1.3) * (10 * np.sin(ph) + 4)
+        dy = cl * gust * (u ** 1.5) * 9 * np.cos(ph * 0.9 + 0.6)
+        sx = np.clip(XX - dx, 0, fw - 1); sy = np.clip(YY - dy, 0, fh - 1)
+        x0 = np.floor(sx).astype(int); y0 = np.floor(sy).astype(int)
+        x1 = np.minimum(x0 + 1, fw - 1); y1 = np.minimum(y0 + 1, fh - 1)
+        ax = (sx - x0)[..., None]; ay = (sy - y0)[..., None]
+        out = (A[y0, x0] * (1 - ax) * (1 - ay) + A[y0, x1] * ax * (1 - ay) + A[y1, x0] * (1 - ax) * ay + A[y1, x1] * ax * ay)
+        shade = 1 + cl * gust * (u ** 1.2) * 0.13 * np.cos(ph)
+        out[..., :3] = np.clip(out[..., :3] * shade[..., None], 0, 255)
+        return Image.fromarray(out.astype(np.uint8), "RGBA")
+
+    # -------------------------------------------------------------- one frame
+    @staticmethod
+    def paste(f, im, x, y):
+        W, H = f.size
+        if x >= W or y >= H or x + im.width <= 0 or y + im.height <= 0:
+            return
+        f.alpha_composite(im, (max(x, 0), max(y, 0)), (max(0, -x), max(0, -y)))
+
+    def draw_char(self, f, cid, t, td):
+        C = self.P["characters"][cid]
+        s = T.char_state(self.P, cid, t, td)
+        if not s or s["cel"] not in C["cels"] or not os.path.exists(self.path(C["cels"][s["cel"]])):
+            return
+        im, (sax, say) = self.cel(cid, s["cel"])
+        if s["align"] in ("average", "each"):
+            bim, (bax, bay) = self.cel(cid, T.base_cel(C))
+            if s["align"] == "average":
+                sax, say = self.action_anchor(cid, s["action"])
+            px = round(C["x"] + bax + s["off"][0] - sax); py = round(C["y"] + bay + s["off"][1] - say)
+        else:
+            px = round(C["x"] + s["off"][0]); py = round(C["y"] + s["off"][1])
+        py += (T.breath(C, t) if s["breath"] else 0) - s["bob"]
+        if s["flip"]:
+            im = im.transpose(Image.FLIP_LEFT_RIGHT)
+        if C.get("clip_y") is not None:
+            im = im.crop((0, 0, im.width, max(1, min(im.height, C["clip_y"] - py))))
+        self.paste(f, im, px, py)
+
+    def items(self):
+        P = self.P
+        it = [(C["z"], "char", cid) for cid, C in P["characters"].items() if not C.get("hidden")]
+        it += [(pr.get("z", 40), "prop", i) for i, pr in enumerate(P["props"]) if not pr.get("hidden")]
+        it += [(o.get("z", 20), "occ", o["id"]) for o in P["occluders"] if not o.get("hidden")]
+        return sorted(it, key=lambda e: e[0])
+
+    def focus(self, cid):
+        """resting point to keep centred in the vertical frame: the figure's upper body"""
+        C = self.P["characters"][cid]; base = T.base_cel(C)
+        if not base or not os.path.exists(self.path(C["cels"][base])):
+            return C["x"], self.H / 2
+        im, _ = self.cel(cid, base)
+        a = np.asarray(im.getchannel("A")) > 128; ys, xs = np.nonzero(a)
+        if not len(xs):
+            return C["x"] + im.width / 2, C["y"] + im.height / 2
+        return C["x"] + (xs.min() + xs.max()) / 2, C["y"] + ys.min() + (ys.max() - ys.min()) * 0.42
+
+    def subtitle_box(self, f, ln, W, H, y_center=None, size=None, wrap=None):
+        font = self.font
+        if size and getattr(self.font, "path", None):
+            font = ImageFont.truetype(self.font.path, size)
+        d = ImageDraw.Draw(f, "RGBA")
+        text = ln["text"]; lines = [text]
+        if wrap:                                     # break long lines for the narrow vertical frame
+            lines, cur = [], ""
+            for ch in text:
+                if cur and d.textbbox((0, 0), cur + ch, font=font)[2] > wrap:
+                    lines.append(cur); cur = ch
+                else:
+                    cur += ch
+            lines.append(cur)
+        boxes = [d.textbbox((0, 0), l, font=font) for l in lines]
+        lh = max(b[3] - b[1] for b in boxes); gap = int(lh * 0.35); tot = lh * len(lines) + gap * (len(lines) - 1)
+        tw = max(b[2] - b[0] for b in boxes)
+        top = (H - self.P["subtitles"]["margin"] - tot) if y_center is None else int(y_center - tot / 2)
+        bx = (W - tw) / 2
+        d.rounded_rectangle((bx - 34, top - 22, bx + tw + 34, top + tot + 26), 22, fill=(0, 0, 0, 165))
+        col = tuple(self.P["characters"].get(ln["char"], {}).get("sub_color", [255, 255, 255]))
+        for i, (l, b) in enumerate(zip(lines, boxes)):
+            d.text(((W - (b[2] - b[0])) / 2 - b[0], top + i * (lh + gap) - b[1]), l, font=font, fill=col)
+
+    def frame(self, t, vertical=False):
+        P, W, H = self.P, self.W, self.H
+        td = T.draw_clock(P, t)
+        f = self.bg.copy()
+        for _, kind, ref in self.items():
+            if kind == "char":
+                self.draw_char(f, ref, t, td)
+            elif kind == "occ":
+                f.alpha_composite(self.occ[ref])
+            else:
+                pr = P["props"][ref]
+                if not (pr.get("t_in", 0) <= t < (pr.get("t_out") if pr.get("t_out") is not None else 1e9)) or not os.path.exists(self.path(pr["src"])):
+                    continue
+                im = self.flutter(pr, t) if pr.get("flutter") else self.sprite(pr["src"], pr["scale"], pr.get("tint", 1.0))[0]
+                if pr.get("flip"):
+                    im = im.transpose(Image.FLIP_LEFT_RIGHT)
+                self.paste(f, im, round(pr["x"]), round(pr["y"]))
+        f = self.light_pass(f, t)
+        rl = self.rain_layer(t)
+        if rl:
+            f.alpha_composite(rl)
+        if vertical:                                 # 9:16: the window follows whoever is speaking
+            x0, y0, w, h = T.vwindow(P, t, self.focus)
+            VW, VH = 1080, 1920
+            f = f.resize((VW, VH), Image.LANCZOS, box=(x0, y0, x0 + w, y0 + h))
+            ln = T.subtitle(P, t) if P["subtitles"]["show"] else None
+            if ln:
+                V = T.vertical(P)
+                self.subtitle_box(f, ln, VW, VH, y_center=VH * V["sub_y"], size=V["sub_size"], wrap=VW - 160)
+            return f.convert("RGB")
+        z, cx, cy = T.camera(P, t)
+        if z != 1.0:
+            w, h = W / z, H / z
+            x0 = min(max(cx - w / 2, 0), W - w); y0 = min(max(cy - h / 2, 0), H - h)
+            f = f.resize((W, H), Image.LANCZOS, box=(x0, y0, x0 + w, y0 + h))
+        ln = T.subtitle(P, t) if P["subtitles"]["show"] else None
+        if ln:
+            self.subtitle_box(f, ln, W, H)
+        return f.convert("RGB")
+
+
+def render(project_dir, fps=30, preview=None, out_name=None, progress=print, variants=None, vertical=False):
+    R = Renderer(project_dir, variants)
+    out = os.path.join(R.dir, "out"); os.makedirs(out, exist_ok=True)
+    if preview:
+        paths = []
+        for t in preview:
+            tag9 = "_9x16" if vertical else ""
+            p = os.path.join(out, f"preview_{t:06.2f}{tag9}.png"); R.frame(t, vertical).save(p); paths.append(p)
+        return paths
+    v9 = "_9x16" if vertical else ""
+    fr = os.path.join(out, f"frames_{fps}fps{v9}")
+    shutil.rmtree(fr, ignore_errors=True); os.makedirs(fr)
+    n = int(math.ceil(R.P["duration"] * fps))
+    for i in range(n):
+        R.frame(i / fps, vertical).save(os.path.join(fr, f"{i:05d}.png"), compress_level=1)
+        if i % 30 == 0:
+            progress(f"frame {i}/{n}")
+    progress(f"frame {n}/{n}")
+    from .audio import mix
+    wav = mix(R.dir, P=R.P)
+    tag = "".join(f"_{v}" for v in (variants or {}).values())
+    mp4 = os.path.join(out, out_name or f"{os.path.basename(R.dir)}{tag}_{fps}fps{v9}.mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(fps), "-i", os.path.join(fr, "%05d.png"),
+                    "-i", wav, "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", mp4], check=True)
+    progress(mp4)
+    return mp4
