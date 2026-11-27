@@ -397,3 +397,10 @@ export function initPointer() {
   });
 }
 export const stageSize = () => [W, H];
+
+/* read-only hooks for automated tests / screen recording: where things are on the stage */
+window.__xsheet = Object.assign(window.__xsheet || {}, {
+  stageCam: () => ({ ...CAM }),
+  stageHits: () => HITS.map((h) => ({ kind: h.kind, id: h.id, x: h.x, y: h.y, w: h.sp.w * h.s, h: h.sp.h * h.s, bbox: h.sp.bbox.map((v) => v * h.s) })),
+  viewRect: () => view.getBoundingClientRect().toJSON(),
+});

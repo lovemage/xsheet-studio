@@ -197,3 +197,10 @@ export function addClipMenu(ev, cid, t) {
   document.body.append(m);
   setTimeout(() => document.addEventListener("pointerdown", function h(e2) { if (!m.contains(e2.target)) { close(); document.removeEventListener("pointerdown", h); } }), 0);
 }
+
+/* read-only hooks for automated tests / screen recording: clip & line positions on the timesheet */
+window.__xsheet = Object.assign(window.__xsheet || {}, {
+  sheetRegions: () => REG.map((r) => ({ ...r })),
+  sheetMap: () => ({ ...MAP }),
+  sheetRect: () => ts.getBoundingClientRect().toJSON(),
+});
