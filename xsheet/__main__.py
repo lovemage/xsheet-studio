@@ -6,8 +6,9 @@
   build  <project> [--layout] [--blinks]   measure voice lines -> durations + mouth cues (+ auto layout, blinks)
   render <project> [--fps 30] [--preview T ...] [--variant slot=option ...] [--vertical]   frames + MP4 into <project>/out/
   mix    <project>                         only the audio mix -> <project>/out/_mix.wav
-  tts    <project> [--only ID ...] [--yes]  make voice lines with fal.ai MiniMax (needs FAL_KEY)"""
-import argparse, os, shutil, sys
+  tts    <project> [--only ID ...] [--yes]  make voice lines with fal.ai MiniMax (needs FAL_KEY)
+  validate <project> [--json]              check project.json files, references, and timing"""
+import argparse, json, os, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -27,6 +28,7 @@ def main(argv=None):
     s.add_argument("--variant", action="append", default=[], metavar="SLOT=OPTION", help="e.g. --variant pet=shiba --variant weather=rainy")
     s = sub.add_parser("mix"); s.add_argument("project")
     s = sub.add_parser("tts"); s.add_argument("project"); s.add_argument("--only", nargs="+"); s.add_argument("--yes", action="store_true")
+    s = sub.add_parser("validate"); s.add_argument("project"); s.add_argument("--json", action="store_true", dest="as_json")
     a = ap.parse_args(argv)
 
     if a.cmd == "serve":
@@ -55,6 +57,19 @@ def main(argv=None):
     elif a.cmd == "tts":
         from .tts import run
         run(a.project, only=a.only, yes=a.yes)
+    elif a.cmd == "validate":
+        from . import project as prj
+        res = prj.validate(a.project)
+        if a.as_json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        else:
+            for e in res["errors"]:
+                print(f"ERROR: {e}")
+            for w in res["warnings"]:
+                print(f"WARN:  {w}")
+            print("OK" if res["ok"] else f"FAILED ({len(res['errors'])} errors)")
+        if not res["ok"]:
+            sys.exit(1)
 
 
 if __name__ == "__main__":

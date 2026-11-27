@@ -4,10 +4,24 @@ import { S } from "./state.js";
 import { url, sprite } from "./assets.js";
 import * as T from "./timing.js";
 
-let AC = null;
+let AC = null, MASTER = null;
 const BUF = new Map();          // rel -> AudioBuffer | Promise | null
 let live = [];
 export const ctx = () => (AC ||= new AudioContext());
+function master() {
+  const ac = ctx();
+  if (!MASTER) {
+    MASTER = ac.createGain();
+    MASTER.gain.value = S.muted ? 0 : S.volume;
+    MASTER.connect(ac.destination);
+  }
+  return MASTER;
+}
+export function setMasterVolume(vol, muted) {
+  if (!MASTER || !AC) return;
+  const target = muted ? 0 : Math.max(0, Math.min(1, vol));
+  MASTER.gain.setTargetAtTime(target, AC.currentTime, 0.015);
+}
 
 export function buffer(rel) {
   if (!rel) return null;
@@ -43,12 +57,14 @@ function charX(cid, t) {
 export function startAudio(t0, withVoice) {
   stopAudio();
   const ac = ctx(); ac.resume();
+  const out = master();
+  out.gain.setValueAtTime(S.muted ? 0 : S.volume, ac.currentTime);
   const now = ac.currentTime + 0.06, P = S.P;
   if (withVoice) {
     for (const ln of P.dialogue) {
       const b = buffer(ln.audio); if (!b || ln.t + b.duration <= t0) continue;
       const src = ac.createBufferSource(), g = ac.createGain(); src.buffer = b; g.gain.value = 10 ** ((ln.gain_db || 0) / 20);
-      src.connect(g).connect(ac.destination); src.start(now + Math.max(0, ln.t - t0), Math.max(0, t0 - ln.t)); live.push(src);
+      src.connect(g).connect(out); src.start(now + Math.max(0, ln.t - t0), Math.max(0, t0 - ln.t)); live.push(src);
     }
     const W = P.size[0];
     for (const [te, cid, rel, gdb, rate] of T.sfxEvents(P)) {
@@ -57,7 +73,7 @@ export function startAudio(t0, withVoice) {
       const x = charX(cid, te); if (!(x > -150 && x < W + 150)) continue;
       const src = ac.createBufferSource(), g = ac.createGain(), pan = ac.createStereoPanner();
       src.buffer = b; src.playbackRate.value = rate; g.gain.value = 10 ** (gdb / 20); pan.pan.value = Math.max(-1, Math.min(1, x / W * 2 - 1));
-      src.connect(g).connect(pan).connect(ac.destination); src.start(now + te - t0); live.push(src);
+      src.connect(g).connect(pan).connect(out); src.start(now + te - t0); live.push(src);
     }
     const WX = P.weather;
     if (WX.rain > 0) {
@@ -66,7 +82,7 @@ export function startAudio(t0, withVoice) {
       const src = ac.createBufferSource(), lp = ac.createBiquadFilter(), g = ac.createGain();
       src.buffer = nb; src.loop = true; lp.type = "lowpass"; lp.frequency.value = 2400;
       g.gain.value = 10 ** ((WX.rain_db + 8 * (WX.rain - 0.5)) / 20) * 0.5;
-      src.connect(lp).connect(g).connect(ac.destination); src.start(now); live.push(src);
+      src.connect(lp).connect(g).connect(out); src.start(now); live.push(src);
     }
   }
   return () => t0 + Math.max(0, ac.currentTime - now);

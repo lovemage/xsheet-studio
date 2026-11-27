@@ -107,6 +107,7 @@ export function drawSheet() {
     }
   }
   { const [ry, rh] = RY.cam;
+    REG.push({ x0, x1: x0 + tw, y0: ry, y1: ry + rh, kind: "camLane" });
     P.camera.forEach((kc, i) => { const a = X(kc.t0), b = X(kc.t1), sel = S.sel && S.sel.type === "cam" && S.sel.i === i;
       g.fillStyle = sel ? "#9a86e0" : "#6c5aa8"; g.fillRect(a, ry + 2, Math.max(3, b - a), rh - 4);
       REG.push({ x0: a, x1: Math.max(a + 3, b), y0: ry, y1: ry + rh, kind: "cam", i }); }); }
@@ -143,13 +144,13 @@ export function initSheet(seek) {
       select({ type: "clip", i: g.i }); drag = { clip: c, edge, t, a: c.t0, b: c.t1, snap: snapshot() }; return;
     }
     if (g.kind === "line") { const ln = S.P.dialogue[g.i]; select({ type: "line", i: g.i }); drag = { line: ln, t, a: ln.t, snap: snapshot() }; return; }
-    if (g.kind === "cam") { const kc = S.P.camera[g.i]; select({ type: "cam", i: g.i }); drag = { cam: kc, t, a: kc.t0, b: kc.t1, snap: snapshot() }; return; }
+    if (g.kind === "cam") { const kc = S.P.camera[g.i], edge = g.x < g.x0 + 6 ? "t0" : g.x > g.x1 - 6 ? "t1" : null; select({ type: "cam", i: g.i }); drag = { cam: kc, edge, t, a: kc.t0, b: kc.t1, snap: snapshot() }; return; }
     if (g.kind === "lane") select({ type: "char", id: g.cid });
     drag = { seek: true }; seek(snapT(t, ev));
   });
   ts.addEventListener("pointermove", (ev) => {
     if (!MAP) return; const r = ts.getBoundingClientRect(), t = tAt(ev);
-    if (!drag) { const g = regionAt(ev); ts.style.cursor = g.kind === "clip" && (g.x < g.x0 + 6 || g.x > g.x1 - 6) ? "ew-resize" : ["clip", "line", "cam"].includes(g.kind) ? "grab" : "col-resize"; tip(ev, t); return; }
+    if (!drag) { const g = regionAt(ev); ts.style.cursor = (g.kind === "clip" || g.kind === "cam") && (g.x < g.x0 + 6 || g.x > g.x1 - 6) ? "ew-resize" : ["clip", "line", "cam"].includes(g.kind) ? "grab" : "col-resize"; tip(ev, t); return; }
     if (drag.pan) { setView((ev.clientX - r.left - MAP.x0) / MAP.tw * S.P.duration - MAP.D / 2, MAP.D); return; }
     if (drag.span) { setView(drag.v0 - (ev.clientX - drag.x) / MAP.tw * MAP.D, MAP.D); return; }
     if (drag.seek) { seek(snapT(t, ev)); return; }
@@ -161,11 +162,26 @@ export function initSheet(seek) {
       else { const len = drag.b - drag.a, n0 = clamp(snapT(drag.a + dt, ev), 0, D - len); c.t0 = n0; c.t1 = n0 + len; }
       changed({ live: true });
     } else if (drag.line) { drag.line.t = Math.round(clamp(drag.a + dt, 0, D - 0.05) * 1000) / 1000; changed({ live: true }); }
-    else if (drag.cam) { const len = drag.b - drag.a, n0 = clamp(snapT(drag.a + dt, ev), 0, D - len); drag.cam.t0 = n0; drag.cam.t1 = n0 + len; changed({ live: true }); }
+    else if (drag.cam) {
+      const kc = drag.cam;
+      if (drag.edge === "t0") kc.t0 = clamp(snapT(drag.a + dt, ev), 0, kc.t1 - f);
+      else if (drag.edge === "t1") kc.t1 = clamp(snapT(drag.b + dt, ev), kc.t0 + f, D);
+      else { const len = drag.b - drag.a, n0 = clamp(snapT(drag.a + dt, ev), 0, D - len); kc.t0 = n0; kc.t1 = n0 + len; }
+      changed({ live: true });
+    }
   });
   ts.addEventListener("pointerup", () => { if (drag && drag.snap && drag.snap !== snapshot()) { pushUndo(drag.snap); emit("selectionEdited"); } drag = null; });
   ts.addEventListener("pointerleave", () => ($("#tip").hidden = true));
-  ts.addEventListener("dblclick", (ev) => { const g = regionAt(ev); if (g.kind === "lane") addClipMenu(ev, g.cid, snapT(tAt(ev), ev)); });
+  ts.addEventListener("dblclick", (ev) => {
+    const g = regionAt(ev);
+    if (g.kind === "lane") addClipMenu(ev, g.cid, snapT(tAt(ev), ev));
+    else if (g.kind === "camLane") {
+      const t0 = snapT(tAt(ev), ev), t1 = Math.min(S.P.duration, +(t0 + 1.5).toFixed(2)), [W, H] = S.P.size;
+      pushUndo(); const kc = { t0, t1, zoom: 1.15, cx: W / 2, cy: H / 2 };
+      S.P.camera.push(kc); S.P.camera.sort((a, c) => a.t0 - c.t0);
+      changed({ structure: true }); select({ type: "cam", i: S.P.camera.indexOf(kc) });
+    }
+  });
   ts.addEventListener("wheel", (ev) => {
     ev.preventDefault(); if (!MAP) return;
     if (ev.shiftKey || Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) { setView(MAP.v0 + (ev.deltaX || ev.deltaY) / MAP.tw * MAP.D, MAP.D); return; }

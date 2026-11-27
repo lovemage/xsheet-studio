@@ -10,24 +10,22 @@
 <header id="top">
   <div class="dots"><i></i><i></i><i></i></div>
   <div class="title"><span id="ptitle">xsheet-studio</span><span class="ext">.xsheet</span></div>
-  <span class="badge" data-zh="🔒 聲音鎖定" data-en="🔒 voice-locked" title="The voice track is the master clock"></span>
+  <span class="badge" data-zh="🔒 聲音鎖定" data-en="🔒 voice-locked" data-title-zh="配音音軌是時間主軸，改畫面不影響對嘴" data-title-en="The voice track is the master clock; visual edits never break lip-sync"></span>
   <span id="dirty" class="dirty" hidden data-zh="● 未儲存" data-en="● unsaved"></span>
   <div class="spacer"></div>
-  <button id="btnLang">EN</button>
-  <button id="btnUndo" data-zh="↶ 復原" data-en="↶ Undo"></button>
-  <button id="btnRedo" data-zh="↷" data-en="↷"></button>
-  <button id="btnReload" data-zh="重新載入" data-en="Reload"></button>
-  <button id="btnSave" class="primary" data-zh="儲存" data-en="Save"></button>
-  <select id="aspect" title="16:9 / 9:16">
+  <button id="btnToggleSheet" data-testid="btn-toggle-sheet" data-title-zh="收合 / 展開下方時間軸 (Ctrl+J)" data-title-en="Toggle bottom timeline (Ctrl+J)">⬓</button>
+  <button id="btnTogglePanel" data-testid="btn-toggle-panel" data-title-zh="收合 / 展開右側面板 (Ctrl+B)" data-title-en="Toggle right sidebar (Ctrl+B)">◧</button>
+  <button id="btnHelp" data-testid="btn-help" data-title-zh="快捷鍵與操作說明 (?)" data-title-en="Shortcuts &amp; help (?)">?</button>
+  <button id="btnLang" data-testid="btn-lang">EN</button>
+  <button id="btnUndo" data-testid="btn-undo" data-zh="↶ 復原" data-en="↶ Undo" data-title-zh="復原 (Ctrl+Z)" data-title-en="Undo (Ctrl+Z)"></button>
+  <button id="btnRedo" data-testid="btn-redo" data-zh="↷" data-en="↷" data-title-zh="重做 (Ctrl+Y / Ctrl+Shift+Z)" data-title-en="Redo (Ctrl+Y / Ctrl+Shift+Z)"></button>
+  <button id="btnReload" data-testid="btn-reload" data-zh="重新載入" data-en="Reload"></button>
+  <button id="btnSave" data-testid="btn-save" class="primary" data-zh="儲存" data-en="Save" data-title-zh="儲存 project.json (Ctrl+S)" data-title-en="Save project.json (Ctrl+S)"></button>
+  <select id="aspect" data-testid="select-aspect" data-title-zh="預覽與匯出畫面比例" data-title-en="Preview &amp; export aspect ratio">
     <option value="16:9">16:9</option>
     <option value="9:16" data-zh="9:16 直式" data-en="9:16 vertical">9:16</option>
   </select>
-  <select id="exportFps" title="fps">
-    <option value="30">30 fps</option>
-    <option value="24">24 fps</option>
-    <option value="60">60 fps</option>
-  </select>
-  <button id="btnExport" class="accent" data-zh="匯出 MP4" data-en="Export MP4"></button>
+  <button id="btnExport" data-testid="btn-export" class="accent" data-zh="匯出 MP4" data-en="Export MP4" data-title-zh="以最高畫質 60fps 匯出 MP4" data-title-en="Export MP4 at 60fps"></button>
   <div id="tc" class="tc">00:00.00</div>
 </header>
 
@@ -38,32 +36,51 @@
         <canvas id="view"></canvas>
         <div id="rig"></div>
         <div id="dropHint" data-zh="放開即加入素材" data-en="Drop to add"></div>
+        <div id="emptyGuide" hidden>
+          <div class="eg-card">
+            <h2 data-zh="等待 AI Agent 填入專案素材" data-en="Waiting for your AI Agent to populate this scene"></h2>
+            <ol>
+              <li data-zh="對你的 AI Agent 發號施令：依 AGENTS.md 準備角色圖、背景、配音並寫入 project.json" data-en="Tell your AI Agent to prepare characters, background, audio, and project.json (see AGENTS.md)"></li>
+              <li data-zh="完成後點擊下方「重新載入」即可即時預覽" data-en="Click Reload below to preview immediately"></li>
+              <li data-zh="你在這裡只需審核與微調：拖曳角色位置、調大小與光線、微調時間軸動作，然後匯出" data-en="Review &amp; fine-tune here: drag positions, adjust scale &amp; light, tweak timeline clips, and export"></li>
+            </ol>
+            <div class="btns">
+              <button id="btnQuickReload" class="primary" data-testid="btn-quick-reload" data-zh="重新載入專案" data-en="Reload Project"></button>
+              <button id="btnQuickHelp" data-zh="查看快捷鍵" data-en="Shortcuts"></button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
     <div id="transport">
-      <button id="btnPlay" class="play">▶</button>
-      <button id="btnPrev" title="←">◀︎|</button>
-      <button id="btnNext" title="→">|▶︎</button>
-      <label class="chk"><input type="checkbox" id="chkVoice" checked> <span data-zh="聲音" data-en="Sound"></span></label>
+      <button id="btnPlay" data-testid="btn-play" class="play" data-title-zh="播放 / 暫停 (Space)" data-title-en="Play / Pause (Space)">▶</button>
+      <button id="btnPrev" data-testid="btn-prev" data-title-zh="上一格 (←)" data-title-en="Previous frame (←)">◀︎|</button>
+      <button id="btnNext" data-testid="btn-next" data-title-zh="下一格 (→)" data-title-en="Next frame (→)">|▶︎</button>
+      <div class="vol-wrap">
+        <button id="btnVol" data-testid="btn-vol" data-title-zh="靜音 / 取消靜音 (M)" data-title-en="Mute / Unmute (M)">🔊</button>
+        <input id="volSlider" data-testid="slider-vol" type="range" min="0" max="100" step="1" value="100" data-title-zh="播放音量" data-title-en="Playback volume">
+        <span id="volVal" class="volval">100%</span>
+      </div>
       <span class="sep"></span>
-      <label class="chk" title="L"><input type="checkbox" id="chkLoop"> <span data-zh="循環" data-en="Loop"></span></label>
-      <button id="btnIn" title="I" data-zh="[ 入點" data-en="[ In"></button>
-      <button id="btnOut" title="O" data-zh="出點 ]" data-en="Out ]"></button>
-      <button id="btnClrLoop" title="✕">✕</button>
+      <label class="chk" data-title-zh="區間循環播放 (L)" data-title-en="Loop range (L)"><input type="checkbox" id="chkLoop"> <span data-zh="循環" data-en="Loop"></span></label>
+      <button id="btnIn" data-testid="btn-in" data-title-zh="設為循環入點 (I)" data-title-en="Set loop In (I)" data-zh="[ 入點" data-en="[ In"></button>
+      <button id="btnOut" data-testid="btn-out" data-title-zh="設為循環出點 (O)" data-title-en="Set loop Out (O)" data-zh="出點 ]" data-en="Out ]"></button>
+      <button id="btnClrLoop" data-testid="btn-clr-loop" data-title-zh="清除循環區間" data-title-en="Clear loop range">✕</button>
       <span id="loopInfo" class="loopinfo"></span>
       <span id="status" class="status"></span>
     </div>
   </section>
+  <div id="vSplitter" data-title-zh="左右拖曳調整側欄寬度（雙擊重設）" data-title-en="Drag to resize sidebar (double-click to reset)"></div>
   <aside id="panel"></aside>
 </main>
 
 <div id="splitter"></div>
 <footer id="sheet">
   <div id="sheetTools">
-    <button id="zoomOut">−</button>
+    <button id="zoomOut" data-testid="btn-zoom-out">−</button>
     <span id="zoomInfo"></span>
-    <button id="zoomIn">＋</button>
-    <button id="zoomFit" data-zh="全部" data-en="All"></button>
+    <button id="zoomIn" data-testid="btn-zoom-in">＋</button>
+    <button id="zoomFit" data-testid="btn-zoom-fit" data-zh="全部" data-en="All"></button>
   </div>
   <canvas id="ts"></canvas>
   <div id="tip" hidden></div>
@@ -74,7 +91,17 @@
   <div id="exStage"></div>
   <div class="bar"><div id="exBar"></div></div>
   <div id="exMsg"></div>
-  <button id="exClose" data-zh="關閉" data-en="Close"></button>
+  <button id="exClose" data-testid="btn-export-close" data-zh="關閉" data-en="Close"></button>
+</div>
+
+<div id="helpBox" hidden>
+  <div class="help-card">
+    <div class="help-head">
+      <b data-zh="快捷鍵與操作指南" data-en="Shortcuts &amp; Controls"></b>
+      <button id="helpClose" class="mini" data-testid="btn-help-close">✕</button>
+    </div>
+    <div id="helpBody"></div>
+  </div>
 </div>
 
 <script type="module" src="js/main.js"></script>

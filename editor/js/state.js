@@ -12,6 +12,8 @@ export const S = {
   inT: null, outT: null, loop: false,
   v0: 0, vd: null,      // timesheet view window
   aspect: localStorage.getItem("xsheet.aspect") || "16:9",   // preview + export framing
+  volume: localStorage.getItem("xsheet.volume") != null ? +localStorage.getItem("xsheet.volume") : 1.0,
+  muted: localStorage.getItem("xsheet.muted") === "1",
 };
 const bus = new EventTarget();
 export const on = (name, fn) => bus.addEventListener(name, (e) => fn(e.detail));

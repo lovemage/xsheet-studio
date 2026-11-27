@@ -3,6 +3,17 @@
 Use any image AI you like, but the images must be **swappable**: every drawing of a character has to sit exactly on top of the others.
 [中文](ai-image-guide.md)
 
+## Tips
+
+1. **Characters: generate the whole set in a row.** Fix one base drawing, then make every action and variant by *editing* with it as the reference, never from scratch, so the character stays consistent.
+2. **Layer the background.** Before generating it, decide what is foreground (things characters stand behind, like a counter front or a flag), midground (where characters stand) and background (shop front, wall, sky). Cut the foreground out later as an occluder.
+3. **Know which layer the animal goes in.** Behind the flag or in front of the customer? If unsure, ask the AI what makes sense, then set its depth (z).
+4. **Let the AI make a character sheet, but review it first.** Ask for front / 3/4 / side / back views plus mouth shapes and a blink. Check it against the original before using it; a wrong sheet means redoing every action later.
+
+Example sheets made by AI for this project: [customer](character-sheets/sheet_student.png), [clerk](character-sheets/sheet_clerk.png).
+
+All of this can be done by your AI agent (Codex, Gemini, Claude Code…) with its image model; see [AGENTS.md](../AGENTS.md).
+
 ## Rules for every image
 
 1. **Same canvas**: all drawings of a character share one size (e.g. 1024×1536). The figure keeps the same position and scale, with the feet on the same baseline.

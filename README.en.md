@@ -75,12 +75,10 @@ python -m xsheet serve examples/milk-tea
 ```
 
 The editor opens at `http://127.0.0.1:8765/`.
-- Press Space to play.
-- Drag the characters around.
-- In **Scene → Templates**, switch the script or the weather, or turn the cat into a shiba.
-- Pull the Explode slider to see the layers in 3D.
-
-**Export MP4** writes the video to `examples/milk-tea/out/`. On Windows you can also double-click `start.bat`.
+- Press `Space` to play, adjust playback volume right in the transport bar (`M` to mute).
+- Drag characters directly on stage; fine-tune scale, position, light, weather, and timeline clips in the streamlined 4-tab panel (**Scene / Inspector / Light / Camera**).
+- **VS Code-style layout**: drag the vertical divider or press `Ctrl+B` to collapse the right sidebar (controls stay fixed-width and never reflow), press `Ctrl+J` to collapse the bottom timeline, press `?` for all shortcuts.
+- **Export MP4** renders at 60 fps by default into `examples/milk-tea/out/`. On Windows you can also double-click `start.bat`.
 
 ### Templates in the example
 
@@ -98,37 +96,42 @@ The editor opens at `http://127.0.0.1:8765/`.
 python -m xsheet render examples/milk-tea --variant script=s3 --variant weather=rainy_night --variant pet=shiba
 ```
 
-### Make your own
+### Make your own (Agent-first, human-in-the-loop)
+
+`xsheet-studio` is designed so an **AI Agent** (Claude Code, Codex, Antigravity, Cursor, etc.) builds the project, while you review and fine-tune position, scale, light, and timing in the browser. Point your agent to [AGENTS.md](AGENTS.md) and [docs/agent-guide.md](docs/agent-guide.md):
 
 ```bash
-python -m xsheet new my-scene
-python -m xsheet serve my-scene
+python -m xsheet new my-scene                       # 1. Create a blank project
+# 2. Agent adds background, transparent PNG character cels (docs/ai-image-guide.en.md), and audio, then writes project.json
+python -m xsheet build my-scene --layout --blinks   # 3. Auto-compute lip-sync, line timing, and blinks
+python -m xsheet validate my-scene --json           # 4. Verify all assets and references
+python -m xsheet render my-scene --preview 1 10 25  # 5. Visual self-check on key frames
+python -m xsheet serve my-scene                     # 6. Review & tweak in browser, then export at 60 fps
 ```
 
-1. **Images**: see the [AI image guide](docs/ai-image-guide.en.md). You need a base drawing per character plus mouth and blink edits, a few frames per action on the same canvas, and a background with no people in it.
-2. **Assets → New character**: drop all of a character's images at once. They are grouped by file name:
-   ```
-   stand_closed / stand_half / stand_open / stand_blink  → ☺ default face
-   smile_closed, smile_open …                       → ☺ smile
-   walk_01 … walk_08                                → ▶ walk
-   wave_a, wave_b                                   → ▶ wave
-   ```
-3. **Lines**: pick a speaker, type the subtitle and choose the audio file. Mouth shapes are computed automatically.
-4. **Block it**: double-click a character's track on the timesheet to drop in an action or face clip. Drag clips to move them and drag their edges to trim. Tick *Move* on a clip to slide a character in from off-screen.
-5. **Tune**: position, size, weather, light, camera…
-6. **Templates (optional)**: list the swappable parts in `variants.json`. See [project format](docs/project-format.md#variantsjson--templates).
-7. **Export MP4.**
+Character filename conventions (see [AI image guide](docs/ai-image-guide.en.md)):
+```
+stand_closed / stand_half / stand_open / stand_blink  → ☺ default face
+smile_closed, smile_open …                            → ☺ smile
+walk_01 … walk_08                                     → ▶ walk
+wave_a, wave_b                                        → ▶ wave
+```
 
 ### CLI
 
 ```bash
-python -m xsheet render my-scene --fps 30
+python -m xsheet render my-scene --fps 60
 python -m xsheet render my-scene --preview 3.5 12
 python -m xsheet render my-scene --variant weather=night
 python -m xsheet render my-scene --vertical            # 9:16, the camera follows the speaker
 python -m xsheet build  my-scene --layout --blinks   # re-measure lines, lay them out, make blinks
-python -m xsheet tts    my-scene                     # optional: fal.ai MiniMax voices (needs FAL_KEY)
+python -m xsheet tts    my-scene --yes               # optional: fal.ai MiniMax voices (needs FAL_KEY)
+python -m xsheet validate my-scene --json            # verify assets, references, and timing (for automation / Agents)
 ```
+
+### AI Agent Automation
+
+`xsheet-studio` is fully operable by CLI/coding agents, HTTP REST workflows, and browser/Playwright agents (via `window.__xsheet` and language-independent `data-testid` selectors). See [AGENTS.md](AGENTS.md) and [docs/agent-guide.md](docs/agent-guide.md).
 
 ---
 

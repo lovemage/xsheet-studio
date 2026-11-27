@@ -10,6 +10,8 @@
   POST /api/upload?path=...    raw body -> file inside the project (images / audio only)
   POST /api/analyze?path=...   voice line -> {dur, cues}
   POST /api/blinks             regenerate blink track -> list
+  POST /api/build              recompute all dialogue cues (+ optional layout=1, blinks=1) -> project.json
+  GET  /api/validate           check project.json files, references, timing -> {ok, errors, warnings}
   POST /api/render?fps=30      mix + render in the background;  GET /api/render -> progress"""
 import json, os, re, shutil, threading, time, webbrowser
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
@@ -100,6 +102,8 @@ class H(SimpleHTTPRequestHandler):
             return self._json(out)
         if u.path == "/api/render":
             return self._json(State.job)
+        if u.path == "/api/validate":
+            return self._json(prj.validate(State.root))
         if u.path == "/api/variants":
             V = prj.load_variants(State.root)
             for sl in V["slots"]:
@@ -139,10 +143,19 @@ class H(SimpleHTTPRequestHandler):
                 from .audio import make_blinks
                 P = prj.normalize(json.loads(self._body().decode("utf-8")))
                 return self._json(make_blinks(P, seed=int(q.get("seed", ["7"])[0])))
+            if u.path == "/api/build":
+                from .audio import build as audio_build
+                layout = q.get("layout", ["0"])[0] == "1"
+                blinks = q.get("blinks", ["0"])[0] == "1"
+                lead = float(q.get("lead", ["1.0"])[0])
+                gap = float(q.get("gap", ["0.35"])[0])
+                tail = float(q.get("tail", ["1.5"])[0])
+                P = audio_build(State.root, auto_layout=layout, lead=lead, gap=gap, tail=tail, blinks=blinks)
+                return self._json({"ok": True, "project": P})
             if u.path == "/api/render":
                 if State.job["running"]:
                     return self._json({"ok": False, "error": "busy"}, 409)
-                threading.Thread(target=run_job, args=(int(q.get("fps", ["30"])[0]), q.get("vertical", ["0"])[0] == "1"), daemon=True).start()
+                threading.Thread(target=run_job, args=(int(q.get("fps", ["60"])[0]), q.get("vertical", ["0"])[0] == "1"), daemon=True).start()
                 return self._json({"ok": True})
         except (ValueError, KeyError) as e:
             return self._json({"ok": False, "error": str(e)}, 400)

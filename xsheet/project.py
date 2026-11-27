@@ -150,3 +150,91 @@ def apply_variants(P, project_dir, choices):
     for slot, opt in choices.items():          # explicit choices win over any default applied after them
         merge(P, find_option(V, slot, opt).get("patch", {})); P["variants"][slot] = opt
     return normalize(P)
+
+
+def validate(project_dir, P=None):
+    """Check project.json references, asset files, and timing bounds. Returns {ok, errors, warnings}."""
+    errors, warnings = [], []
+    root = os.path.abspath(project_dir)
+    if P is None:
+        pj = os.path.join(root, "project.json")
+        if not os.path.exists(pj):
+            return {"ok": False, "errors": [f"missing project.json in {project_dir}"], "warnings": []}
+        try:
+            P = load(root)
+        except Exception as e:
+            return {"ok": False, "errors": [f"failed to parse project.json: {e}"], "warnings": []}
+    else:
+        P = normalize(copy.deepcopy(P))
+
+    def check_file(rel, ctx, warn=False):
+        if not rel:
+            return
+        full = os.path.join(root, rel)
+        if not os.path.exists(full):
+            (warnings if warn else errors).append(f"missing file for {ctx}: {rel}")
+
+    dur = float(P.get("duration") or 0)
+    if dur <= 0:
+        errors.append(f"duration must be > 0 (got {dur})")
+    bg = P.get("background")
+    if bg:
+        check_file(bg, "background")
+    else:
+        warnings.append("no background image set")
+
+    chars = P.get("characters") or {}
+    if not chars:
+        warnings.append("no characters defined")
+    for cid, C in chars.items():
+        cels = C.get("cels") or {}
+        for cname, rel in cels.items():
+            check_file(rel, f"character '{cid}' cel '{cname}'")
+        for fname, F in (C.get("faces") or {}).items():
+            for mouth, cname in (F or {}).items():
+                if cname and cname not in cels:
+                    errors.append(f"character '{cid}' face '{fname}.{mouth}' references unknown cel '{cname}'")
+        for aname, A in (C.get("actions") or {}).items():
+            for cname in (A or {}).get("frames") or []:
+                if cname not in cels:
+                    errors.append(f"character '{cid}' action '{aname}' references unknown cel '{cname}'")
+            sfx = (A or {}).get("sfx")
+            if sfx and sfx.get("src"):
+                check_file(sfx["src"], f"character '{cid}' action '{aname}' sfx", warn=True)
+
+    for i, pr in enumerate(P.get("props") or []):
+        check_file(pr.get("src"), f"prop '{pr.get('id', i)}'")
+
+    for i, c in enumerate(P.get("clips") or []):
+        cid = c.get("char")
+        if cid not in chars:
+            errors.append(f"clip[{i}] references unknown character '{cid}'")
+        else:
+            C = chars[cid]
+            if "action" in c and c["action"] not in (C.get("actions") or {}):
+                errors.append(f"clip[{i}] references unknown action '{c['action']}' on '{cid}'")
+            if "face" in c and c["face"] not in (C.get("faces") or {}):
+                errors.append(f"clip[{i}] references unknown face '{c['face']}' on '{cid}'")
+        t0, t1 = c.get("t0", 0), c.get("t1", 0)
+        if t1 <= t0:
+            errors.append(f"clip[{i}] has t1 ({t1}) <= t0 ({t0})")
+        if t0 < 0 or t1 > dur + 0.05:
+            warnings.append(f"clip[{i}] [{t0}, {t1}] extends outside duration {dur}")
+
+    for i, ln in enumerate(P.get("dialogue") or []):
+        cid = ln.get("char")
+        if cid not in chars:
+            errors.append(f"dialogue[{i}] (id={ln.get('id')}) references unknown character '{cid}'")
+        check_file(ln.get("audio"), f"dialogue[{i}] (id={ln.get('id')}) audio")
+        if ln.get("audio") and not ln.get("cues"):
+            warnings.append(f"dialogue[{i}] (id={ln.get('id')}) has audio but no mouth cues — run 'xsheet build'")
+        t = ln.get("t", 0); d = ln.get("dur", 0)
+        if t + d > dur + 0.1:
+            warnings.append(f"dialogue[{i}] (id={ln.get('id')}) ends at {t + d:.2f}s > duration {dur:.2f}s")
+
+    for i, kc in enumerate(P.get("camera") or []):
+        t0, t1 = kc.get("t0", 0), kc.get("t1", 0)
+        if t1 < t0:
+            errors.append(f"camera[{i}] has t1 ({t1}) < t0 ({t0})")
+
+    return {"ok": len(errors) == 0, "errors": errors, "warnings": warnings}

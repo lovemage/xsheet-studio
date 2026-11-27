@@ -62,18 +62,20 @@ xsheet-studio 只提供骨架，**素材、角色、背景、風格都是你的*
 
 ---
 
-## 畫面裡有什麼
+## 畫面裡有什麼（為「Agent 製作＋人類審核微調」設計）
+
+編輯器預設只保留人類審核與微調最常用的功能；進階設定預設收合，建置專案與素材管理交給 AI Agent 透過 CLI／API 完成。
 
 | 區塊 | 功能 |
 |---|---|
-| 舞台 | 即時預覽；直接拖曳角色、道具；遮擋物（例如櫃檯）的頂點可直接拖 |
+| 舞台 | 即時預覽；直接拖曳角色、道具調整位置；支援即時**播放音量調整（`M` 靜音）** |
 | 分解檢視 | 滑桿從 0 拉到 1，所有圖層展開成 3D，看清楚整個結構 |
-| 場景 | **模板（一鍵換版本）**、圖層順序、背景、遮擋物、專案設定 |
-| 物件 | 角色（大小／位置／呼吸／表情組／動作／音效）、道具、片段、台詞、鏡頭的細部設定 |
-| 天氣光線 | 晴天／傍晚／雨天／晚上／雨夜一鍵套用，再逐項微調：色調隨時間變化、飽和度、霧氣、暗角、葉影光斑、燈光、雨量、風、雨聲 |
-| 鏡頭字幕 | 推拉鏡頭、**9:16 直式（自動跟拍說話的人）**、字幕大小位置、每個角色的字幕顏色 |
-| 素材 | 匯入新角色（依檔名自動分組）、加台詞聲音（自動算嘴型）、道具庫、音效 |
-| 時間表（律表） | 聲音波形、台詞、每個角色的動作片段＋每一格實際用哪張圖、鏡頭；可縮放、拖曳、裁切、循環播放 |
+| 場景 | **模板（一鍵換版本）**、圖層順序與眼睛預覽（背景／遮擋／專案資訊收在進階區） |
+| 物件 | 角色／道具的**大小、位置 X/Y、前後順序**，以及片段／台詞／鏡頭時間微調（其餘收在進階區） |
+| 光線 | **天氣一鍵切換**（晴天／傍晚／雨天／晚上／雨夜）與**角色受光顏色／強度**（細部調色與燈光收在進階區） |
+| 鏡頭 | 推拉鏡頭、**9:16 直式（自動跟拍說話的人）**、字幕開關與字級 |
+| 時間表（律表） | 聲音波形、台詞、每個角色的動作片段、鏡頭；可拖曳、裁切邊緣、雙擊加動作／加推鏡、區間循環 |
+| 介面操作 | **VS Code 風格佈局**：`Ctrl+B` 收合／拖曳右側欄寬度（按鈕不重排）、`Ctrl+J` 收合下方時間表、`?` 看全部快捷鍵；右上角**一鍵 60fps 匯出 MP4** |
 
 ---
 
@@ -113,41 +115,42 @@ Windows 也可以直接雙擊 `start.bat`。
 python -m xsheet render examples/milk-tea --variant script=s3 --variant weather=rainy_night --variant pet=shiba
 ```
 
-### 做你自己的片
+### 做你自己的片（推薦交給 AI Agent 執行，人類負責審核）
+
+把專案交給任何 Coding Agent（Claude Code、Codex、Antigravity、Cursor…），請它閱讀 [AGENTS.md](AGENTS.md) 與 [AI Agent 使用教程](docs/agent-guide.md)，就能自動完成以下流程：
 
 ```bash
-python -m xsheet new my-scene          # 建立空白專案
-python -m xsheet serve my-scene
+python -m xsheet new my-scene          # 1. 建立空白專案
+# 2. Agent 放入背景、角色透明 PNG 差分（見 docs/ai-image-guide.md）與台詞音檔，寫入 project.json
+python -m xsheet build my-scene --layout --blinks   # 3. 自動量台詞長度、算嘴型、排時間軸、生眨眼
+python -m xsheet validate my-scene --json           # 4. 驗證無缺檔與參考錯誤
+python -m xsheet render my-scene --preview 1 10 25  # 5. 抽幀讓 Agent 視覺自檢
+python -m xsheet serve my-scene                     # 6. 人類打開編輯器審核：調位置／大小／光線／時間軸，一鍵 60fps 匯出
 ```
 
-1. **準備圖**：用你習慣的 AI，詳見 [AI 生圖指南](docs/ai-image-guide.md)。
-   - 角色：一張基礎圖，再用「編輯」功能做出半開嘴／全開嘴／眨眼差分（只改嘴和眼，其他完全不動）。
-   - 動作：走路、轉身、揮手⋯⋯每個動作幾張連續圖，同一張畫布大小。
-   - 背景：沒有人物的場景圖。
-2. **素材分頁 → 新增角色**：一次把這個角色的所有圖拖進去，會依檔名自動分成表情組和動作：
-   ```
-   stand_closed / stand_half / stand_open / stand_blink  → ☺ default（平常的臉）
-   smile_closed, smile_open …                       → ☺ smile（另一組表情）
-   walk_01 … walk_08                                → ▶ walk
-   wave_a, wave_b                                   → ▶ wave
-   ```
-3. **加台詞**：在素材分頁選角色、輸入字幕、選聲音檔（自己錄或任何 TTS），嘴型會自動算好。
-4. **排動作**：在時間表的角色軌道上**雙擊**，選擇動作或表情組。拖曳可以移動，拖邊緣可以調長度。
-   需要「從畫面外走進來」的話，就在片段上勾「移動」。
-5. **調整**：位置、大小、天氣、光線、鏡頭⋯⋯
-6. **做成模板（選用）**：把想替換的部分寫進 `variants.json`，格式見 [專案格式](docs/project-format.md#variantsjson--templates)。
-7. **匯出 MP4**。
+角色圖片命名規則（詳見 [AI 生圖指南](docs/ai-image-guide.md)）：
+```
+stand_closed / stand_half / stand_open / stand_blink  → ☺ default（平常的臉）
+smile_closed, smile_open …                            → ☺ smile（另一組表情）
+walk_01 … walk_08                                     → ▶ walk
+wave_a, wave_b                                        → ▶ wave
+```
 
 ### 指令列
 
 ```bash
-python -m xsheet render my-scene --fps 30           # 輸出 out/my-scene_30fps.mp4
+python -m xsheet render my-scene --fps 60           # 輸出 out/my-scene_60fps.mp4（編輯器預設 60fps）
 python -m xsheet render my-scene --preview 3.5 12   # 只輸出這幾秒的單張圖
 python -m xsheet render my-scene --variant weather=night   # 套用模板後輸出
 python -m xsheet render my-scene --vertical            # 9:16 直式，鏡頭自動跟著說話的人
 python -m xsheet build  my-scene --layout --blinks  # 重新量台詞長度與嘴型、依序排好、產生眨眼
-python -m xsheet tts    my-scene                    # （選用）用 fal.ai MiniMax 生成台詞語音，需要 FAL_KEY
+python -m xsheet tts    my-scene --yes              # （選用）用 fal.ai MiniMax 生成台詞語音，需要 FAL_KEY
+python -m xsheet validate my-scene --json           # 檢查缺檔、參考與時間範圍（供自動化／Agent 自檢）
 ```
+
+### AI Agent 自動化操作
+
+本專案完全支援 CLI / Coding Agent、HTTP REST API 與 Browser / Playwright Agent（內建 `window.__xsheet` 與 `data-testid`），詳見 [AGENTS.md](AGENTS.md) 與 [AI Agent 使用教程](docs/agent-guide.md)。
 
 ---
 

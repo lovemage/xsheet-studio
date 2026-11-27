@@ -8,9 +8,9 @@ import { forgetAudio, preload, audioMissing, loadAudioFor } from "./audio.js";
 import * as T from "./timing.js";
 
 let TAB = "scene", SYNC = [];
-const TABS = () => [["scene", tr("場景", "Scene")], ["inspect", tr("物件", "Inspector")], ["look", tr("天氣光線", "Look")], ["camera", tr("鏡頭字幕", "Camera")], ["assets", tr("素材", "Assets")]];
+const TABS = () => [["scene", tr("場景", "Scene")], ["inspect", tr("物件", "Inspector")], ["look", tr("光線", "Light")], ["camera", tr("鏡頭", "Camera")]];
 
-export function showTab(id) { TAB = id; buildPanel(); }
+export function showTab(id) { if (!["scene", "inspect", "look", "camera"].includes(id)) id = "scene"; TAB = id; buildPanel(); }
 export function syncPanel() { for (const f of SYNC) f(); }
 on("select", (sel) => { if (sel && ["char", "prop", "occ", "clip", "line", "cam"].includes(sel.type)) TAB = "inspect"; buildPanel(); });
 on("selectionEdited", () => syncPanel());
@@ -83,9 +83,10 @@ function pickFiles(accept, multiple = true) {
 export function buildPanel() {
   const P = S.P, root = $("#panel"); if (!P) return;
   SYNC = []; const keep = root.scrollTop; root.innerHTML = "";
-  root.append(el("div.tabs", {}, TABS().map(([id, t]) => el("button" + (id === TAB ? ".on" : ""), { text: t, onclick: () => showTab(id) }))));
-  const body = el("div.tabbody"); root.append(body);
-  ({ scene, inspect, look, camera: cameraTab, assets }[TAB])(body, P);
+  const inner = el("div.panel-inner"); root.append(inner);
+  inner.append(el("div.tabs", {}, TABS().map(([id, t]) => el("button" + (id === TAB ? ".on" : ""), { text: t, "data-testid": "tab-" + id, onclick: () => showTab(id) }))));
+  const body = el("div.tabbody"); inner.append(body);
+  ({ scene, inspect, look, camera: cameraTab }[TAB] || scene)(body, P);
   root.scrollTop = keep;
 }
 
@@ -112,6 +113,14 @@ async function applyVariant(slot, opt) {
   $("#status").textContent = tr("已套用模板：", "Template applied: ") + nm(slot.name) + " → " + nm(opt.name) +
     (steps.length > 1 ? tr("（含預設：", " (with defaults: ") + steps.slice(1).map(([sl, o]) => nm(o.name)).join("、") + tr("）", ")") : "");
 }
+export async function applyVariantById(slotId, optId) {
+  const V = S.variantsDoc;
+  const slot = V && V.slots.find((x) => x.id === slotId);
+  const opt = slot && slot.options.find((x) => x.id === optId);
+  if (!slot || !opt || opt.missing > 0) return false;
+  await applyVariant(slot, opt);
+  return true;
+}
 function scene(b, P) {
   const V = S.variantsDoc;
   let s;
@@ -122,7 +131,7 @@ function scene(b, P) {
       const row = el("div.presets" + (slot.options.some((o) => (nm(o.name) || "").length > 6) ? ".wide" : "")); s.append(row);
       for (const o of slot.options) {
         const cur = (P.variants || {})[slot.id] === o.id;
-        row.append(el("button" + (cur ? ".on" : ""), { text: nm(o.name), disabled: o.missing > 0,
+        row.append(el("button" + (cur ? ".on" : ""), { text: nm(o.name), disabled: o.missing > 0, "data-testid": `variant-${slot.id}-${o.id}`,
           title: o.missing ? tr(`還缺 ${o.missing} 個檔案`, `${o.missing} files missing`) : [nm(o.name), nm(o.desc)].filter(Boolean).join(" — "), onclick: () => applyVariant(slot, o) }));
       }
     }
@@ -146,24 +155,15 @@ function scene(b, P) {
   note(s, tr("0 是成片；往右拉展開成 3D 拆層，展開後拖曳畫面可旋轉。眼睛只影響預覽。", "0 is the final picture; drag right to fan the layers out in 3D (drag the stage to orbit). Eyes only affect the preview."));
   btns(s, button(tr("重設視角", "Reset view"), () => { S.orbit = { x: 0, y: 0 }; S.need = true; }));
 
-  s = sec(b, tr("背景", "Background"));
+  s = sec(b, tr("背景（進階）", "Background (advanced)"), true);
   const bgs = filesIn("assets/bg/");
   choose(s, tr("背景圖", "Image"), [["", tr("（無）", "(none)")], ...bgs.map((f) => [f, stem(f)])], () => P.background || "", (v) => (P.background = v || null));
-  btns(s, button(tr("上傳背景…", "Upload background…"), async () => {
-    const [f] = await pickFiles("image/*", false); if (!f) return;
-    const rel = await upload(f, "assets/bg/" + f.name); pushUndo(); P.background = rel; changed({ structure: true });
-  }));
 
-  s = sec(b, tr("遮擋（背景切出來蓋在前面）", "Occluders (cut from the background, drawn in front)"));
-  note(s, tr("例如櫃檯、桌子：角色走到後面會被擋住。選取後可在畫面上拖曳頂點。", "E.g. a counter or table that characters stand behind. Select one and drag its points on the stage."));
+  s = sec(b, tr("遮擋（進階）", "Occluders (advanced)"), true);
+  note(s, tr("例如櫃檯、桌子：選取後可在畫面上拖曳頂點。", "E.g. a counter or table. Select one to drag its points on the stage."));
   for (const o of P.occluders) s.append(el("div.item" + (S.sel && S.sel.type === "occ" && S.sel.id === o.id ? ".sel" : ""), { text: `▭ ${o.name || o.id}  z=${o.z}`, onclick: () => select({ type: "occ", id: o.id }) }));
-  btns(s, button(tr("＋ 新增遮擋", "+ Add occluder"), () => {
-    const [W, H] = stageSize(), id = "occ" + (P.occluders.length + 1); pushUndo();
-    P.occluders.push({ id, name: id, z: 20, poly: [[W * 0.35, H * 0.6], [W * 0.65, H * 0.6], [W * 0.65, H * 0.9], [W * 0.35, H * 0.9]].map((p) => p.map(Math.round)) });
-    changed({ structure: true }); select({ type: "occ", id });
-  }));
 
-  s = sec(b, tr("專案", "Project"), true);
+  s = sec(b, tr("專案資訊（建議由 Agent 管理）", "Project (Agent-managed)"), true);
   field(s, tr("標題", "Title"), () => P.title, (v) => (P.title = v));
   field(s, tr("片長（秒）", "Length (s)"), () => P.duration, (v) => (P.duration = Math.max(1, v || 1)), "number", { step: 0.1, min: 1 });
   note(s, `${P.size[0]}×${P.size[1]} · ${P.fps} ${tr("張/秒作畫", "drawings/s")}`);
@@ -202,12 +202,15 @@ function inspectChar(b, P, cid) {
   const C = P.characters[cid], celNames = Object.keys(C.cels), opts = [["", "—"], ...celNames.map((n) => [n, n])];
   let s = sec(b, `${tr("角色", "Character")}：${dname(C)}`);
   s.firstChild && s.parentElement.querySelector("h3").style.setProperty("color", charColor(cid));
-  field(s, tr("名稱", "Name"), () => C.name, (v) => (C.name = v));
-  field(s, tr("英文名稱", "English name"), () => C.name_en || "", (v) => (C.name_en = v || undefined));
   slider(s, tr("大小", "Scale"), () => C.scale, (x) => scaleAround(C, x), 0.05, 2, 0.005);
   slider(s, "X", () => C.x, (x) => (C.x = x), -stageSize()[0], stageSize()[0] * 1.5, 1);
   slider(s, "Y", () => C.y, (x) => (C.y = x), -stageSize()[1], stageSize()[1] * 1.2, 1);
   slider(s, tr("前後 z", "Depth z"), () => C.z, (x) => (C.z = x), 0, 200, 1);
+  note(s, tr("可直接拖曳畫面上的角色調整位置，或在下方時間表調整動作片段。", "Drag the character on stage to reposition, or adjust action clips on the timeline."));
+
+  s = sec(b, tr("進階設定（建議由 Agent 調整）", "Advanced (Agent-managed)"), true);
+  field(s, tr("名稱", "Name"), () => C.name, (v) => (C.name = v));
+  field(s, tr("英文名稱", "English name"), () => C.name_en || "", (v) => (C.name_en = v || undefined));
   slider(s, tr("呼吸幅度", "Breath px"), () => C.breath.amp, (x) => (C.breath.amp = x), 0, 8, 1);
   slider(s, tr("呼吸週期", "Breath period"), () => C.breath.period, (x) => (C.breath.period = x), 1, 8, 0.1, (x) => (+x).toFixed(1) + "s");
   check(s, tr("下半身被裁切（站在櫃檯後）", "Crop below a line (stands behind something)"), () => C.clip_y != null, (v) => (C.clip_y = v ? Math.round(stageSize()[1] * 0.9) : null), true);
@@ -215,7 +218,7 @@ function inspectChar(b, P, cid) {
   field(s, tr("出場（秒）", "Appears at (s)"), () => (C.show ? C.show[0] : null), (v) => (C.show = v == null ? null : [v, C.show ? C.show[1] : null]), "number", { step: 0.1 });
   color(s, tr("字幕顏色", "Subtitle colour"), () => C.sub_color, (v) => (C.sub_color = v));
 
-  s = sec(b, tr("表情組（嘴型、眨眼）", "Face sets (mouth / blink)"));
+  s = sec(b, tr("表情組（進階）", "Face sets (advanced)"), true);
   note(s, tr("default 是平常的臉：台詞會自動切換 閉/半開/全開，沒說話時眨眼。其他表情組可以在時間表上用「☺ 片段」切換。", "'default' is the normal face: lines switch closed / half / open automatically, blinks happen when silent. Other sets are switched in with ☺ clips on the timesheet."));
   for (const [fname, F] of Object.entries(C.faces)) {
     const box = el("div.card"); s.append(box);
@@ -224,7 +227,7 @@ function inspectChar(b, P, cid) {
   }
   btns(s, button(tr("＋ 表情組", "+ Face set"), () => { const n = prompt(tr("表情組名稱（例如 smile、angry）", "Face set name (e.g. smile, angry)"), Object.keys(C.faces).length ? "smile" : "default"); if (!n) return; pushUndo(); C.faces[slug(n) || n] = {}; changed({ structure: true }); }));
 
-  s = sec(b, tr("動作", "Actions"));
+  s = sec(b, tr("動作（進階）", "Actions (advanced)"), true);
   note(s, tr("一個動作 = 依序播放的幾張圖。hold 2 = 每張停 2 格（一拍二）。在時間表上雙擊角色軌道就能放進片段。", "An action plays its frames in order. hold 2 = each drawing held for 2 frames (on twos). Double-click the character's track on the timesheet to place it."));
   for (const [an, A] of Object.entries(C.actions)) {
     const box = el("div.card"); s.append(box);
@@ -355,9 +358,15 @@ function look(b, P) {
   const LG = P.look, WX = P.weather;
   let s = sec(b, tr("天氣與時段", "Weather & time of day"));
   const pr = el("div.presets"); s.append(pr);
-  for (const [k, p] of Object.entries(PRESETS)) pr.append(el("button" + (LG.preset === k ? ".on" : ""), { text: p.name(), onclick: () => {
+  for (const [k, p] of Object.entries(PRESETS)) pr.append(el("button" + (LG.preset === k ? ".on" : ""), { text: p.name(), "data-testid": "preset-" + k, onclick: () => {
     pushUndo(); Object.assign(P.look, deep(p.look), { preset: k }); Object.assign(P.light, deep(p.light)); Object.assign(P.weather, deep(p.weather)); changed({ structure: true }); } }));
   note(s, tr("一鍵套用整組數值，下面每一項都還能再微調；匯出時雨聲也會一起做進去。", "One click sets a whole group of values; every value below can still be tuned. Rain sound is included in the export."));
+  s = sec(b, tr("環境光（角色受光）", "Ambient light on characters"));
+  color(s, tr("受光色", "Colour"), () => P.light.rgb, (v) => (P.light.rgb = v));
+  slider(s, tr("強度", "Amount"), () => P.light.amount, (x) => (P.light.amount = x), 0, 0.8, 0.01);
+  note(s, tr("所有角色和道具都乘上這個顏色，讓人物和背景是同一個光，不像剪貼上去。", "Every character and prop is multiplied by this colour so they sit in the same light as the background."));
+
+  s = sec(b, tr("進階光影與雨勢（建議由 Agent 調整）", "Advanced grading & rain (Agent-managed)"), true);
   sub(s, tr("時間變化（開場 → 結尾）", "Over time (start → end)"));
   gain(s, tr("開場", "Start"), "golden_gain"); gain(s, tr("結尾", "End"), "dusk_gain");
   slider(s, tr("飽和度", "Saturation"), () => LG.saturation, (x) => (LG.saturation = x), 0, 1.6, 0.01);
@@ -372,12 +381,7 @@ function look(b, P) {
   color(s, tr("雨絲色", "Rain colour"), () => WX.rain_rgb, (v) => (WX.rain_rgb = v));
   slider(s, tr("雨聲音量", "Rain volume"), () => WX.rain_db, (x) => (WX.rain_db = x), -50, -14, 1, (x) => x + "dB");
 
-  s = sec(b, tr("環境光（角色受光）", "Ambient light on characters"));
-  color(s, tr("受光色", "Colour"), () => P.light.rgb, (v) => (P.light.rgb = v));
-  slider(s, tr("強度", "Amount"), () => P.light.amount, (x) => (P.light.amount = x), 0, 0.8, 0.01);
-  note(s, tr("所有角色和道具都乘上這個顏色，讓人物和背景是同一個光，不像剪貼上去。", "Every character and prop is multiplied by this colour so they sit in the same light as the background."));
-
-  s = sec(b, tr("陽光與燈光", "Sunlight & lamps"));
+  s = sec(b, tr("陽光與燈光（進階）", "Sunlight & lamps (advanced)"), true);
   slider(s, tr("葉影光斑", "Leaf dapple"), () => LG.dapple_amount, (x) => (LG.dapple_amount = x), 0, 1, 0.01);
   color(s, tr("光斑色", "Dapple colour"), () => LG.sun_rgb, (v) => (LG.sun_rgb = v));
   const [W, H] = stageSize();
@@ -429,8 +433,21 @@ function assets(b, P) {
   note(s, tr("一次選好這個角色的所有圖（同一張畫布大小、透明背景）。依檔名自動分組：", "Pick all images of one character at once (same canvas size, transparent background). Grouped by file name:"));
   s.append(el("pre.hint", { text: "stand_closed / stand_half / stand_open / stand_blink  → ☺ default\nsmile_closed, smile_open …                       → ☺ smile\nwalk_01 … walk_08                                → ▶ walk\nwave_a, wave_b                                   → ▶ wave" }));
   const nm = el("input", { type: "text", placeholder: tr("角色名稱，例如 小明", "Name, e.g. Mina") }); s.append(el("div.row", {}, el("label", { text: tr("名稱", "Name") }), nm, el("span")));
-  const drop = el("div.drop", { text: tr("把圖片拖到這裡，或點一下選檔", "Drop images here, or click to choose") }); s.append(drop);
-  const go = async (files) => { files = files.filter((f) => /image\//.test(f.type)); if (!files.length) return; drop.textContent = tr("上傳中…", "Uploading…"); await importCharacter(nm.value.trim() || stem(files[0].name).split(/[_-]/)[0], files); };
+  const drop = el("div.drop", { text: tr("把圖片拖到這裡，或點一下選檔", "Drop images here, or click to choose"), "data-testid": "drop-char" }); s.append(drop);
+  const dropIdle = drop.textContent;
+  const go = async (files) => {
+    files = files.filter((f) => /image\//.test(f.type));
+    if (!files.length) { $("#status").textContent = tr("請選擇圖片檔（PNG / JPG / WEBP）", "Please select image files (PNG / JPG / WEBP)"); return; }
+    drop.textContent = tr("上傳中…", "Uploading…");
+    try {
+      await importCharacter(nm.value.trim() || stem(files[0].name).split(/[_-]/)[0], files);
+      $("#status").textContent = tr("已匯入角色並依檔名自動分組", "Character imported and grouped by filename");
+    } catch (e) {
+      $("#status").textContent = tr("匯入失敗：", "Import failed: ") + (e.message || e);
+    } finally {
+      drop.textContent = dropIdle;
+    }
+  };
   drop.onclick = async () => go(await pickFiles("image/*"));
   drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("on"); }; drop.ondragleave = () => drop.classList.remove("on");
   drop.ondrop = (e) => { e.preventDefault(); drop.classList.remove("on"); go([...e.dataTransfer.files]); };
@@ -440,21 +457,38 @@ function assets(b, P) {
   const who = el("select", {}, Object.entries(P.characters).map(([k, C]) => el("option", { value: k, text: dname(C) })));
   const txt = el("input", { type: "text", placeholder: tr("字幕文字", "Subtitle text") });
   s.append(el("div.row", {}, el("label", { text: tr("角色", "Speaker") }), who, el("span")), el("div.row", {}, el("label", { text: tr("文字", "Text") }), txt, el("span")));
+  const leadIn = el("input", { type: "number", value: "1.0", step: "0.1", min: "0" });
+  const gapIn = el("input", { type: "number", value: "0.35", step: "0.05", min: "0" });
+  s.append(el("div.inline-pair", {}, tr("開場空(秒)", "Lead(s)"), leadIn, tr("句間空(秒)", "Gap(s)"), gapIn));
   btns(s, button(tr("選聲音檔並加入…", "Choose audio and add…"), async () => {
-    if (!who.value) return alert(tr("先新增角色", "Add a character first"));
+    if (!who.value) { $("#status").textContent = tr("請先新增角色再加台詞", "Add a character first"); return; }
     const [f] = await pickFiles("audio/*", false); if (!f) return;
-    const id = String(P.dialogue.length + 1).padStart(2, "0"), rel = await upload(f, `audio/lines/${id}_${who.value}${f.name.slice(f.name.lastIndexOf("."))}`);
-    const a = await analyze(rel); pushUndo();
-    P.dialogue.push({ id, char: who.value, text: txt.value, audio: rel, t: +S.t.toFixed(3), dur: a.dur, cues: a.cues });
-    P.dialogue.sort((x, y) => x.t - y.t); if (S.t + a.dur > P.duration) P.duration = +(S.t + a.dur + 1).toFixed(2);
-    txt.value = ""; changed({ structure: true }); emit("audioChanged");
+    try {
+      $("#status").textContent = tr("上傳並分析嘴型中…", "Uploading and analysing lip-sync…");
+      const id = String(P.dialogue.length + 1).padStart(2, "0"), rel = await upload(f, `audio/lines/${id}_${who.value}${f.name.slice(f.name.lastIndexOf("."))}`);
+      const a = await analyze(rel); pushUndo();
+      P.dialogue.push({ id, char: who.value, text: txt.value, audio: rel, t: +S.t.toFixed(3), dur: a.dur, cues: a.cues });
+      P.dialogue.sort((x, y) => x.t - y.t); if (S.t + a.dur > P.duration) P.duration = +(S.t + a.dur + 1).toFixed(2);
+      txt.value = ""; changed({ structure: true }); emit("audioChanged");
+      $("#status").textContent = tr("已加入台詞並完成對嘴分析", "Line added with automatic lip-sync");
+    } catch (e) {
+      $("#status").textContent = tr("加入台詞失敗：", "Failed to add line: ") + (e.message || e);
+    }
   }), button(tr("依序排好台詞", "Lay lines out in order"), () => {
-    const lead = +prompt(tr("第一句前空幾秒？", "Seconds before the first line?"), "1.0"), gap = +prompt(tr("句子之間空幾秒？", "Seconds between lines?"), "0.35");
-    if (isNaN(lead) || isNaN(gap)) return; pushUndo(); let t = lead;
+    const lead = Math.max(0, +leadIn.value || 0), gap = Math.max(0, +gapIn.value || 0);
+    pushUndo(); let t = lead;
     for (const ln of [...P.dialogue].sort((x, y) => x.t - y.t)) { ln.t = +t.toFixed(3); t += ln.dur + gap; }
-    P.duration = +(t - gap + 1.5).toFixed(2); changed({ structure: true });
+    P.duration = +(Math.max(1, t - gap + 1.5)).toFixed(2); changed({ structure: true });
+    $("#status").textContent = tr(`已依序排好台詞（開場 ${lead}s、間隔 ${gap}s）`, `Lines laid out (lead ${lead}s, gap ${gap}s)`);
   }), button(tr("重新產生眨眼", "Regenerate blinks"), async () => {
-    const r = await fetch("/api/blinks", { method: "POST", body: JSON.stringify(P) }); pushUndo(); P.blinks = await r.json(); changed({ structure: true });
+    try {
+      const r = await fetch("/api/blinks", { method: "POST", body: JSON.stringify(P) });
+      if (!r.ok) throw new Error(r.status);
+      pushUndo(); P.blinks = await r.json(); changed({ structure: true });
+      $("#status").textContent = tr("已重新產生眨眼軌", "Blink track regenerated");
+    } catch (e) {
+      $("#status").textContent = tr("產生眨眼失敗：", "Failed to regenerate blinks: ") + (e.message || e);
+    }
   }));
 
   s = sec(b, tr("道具素材庫", "Prop library"));
