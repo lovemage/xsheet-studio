@@ -58,8 +58,17 @@ The same project exports 16:9 or **9:16 vertical** (Shorts / Reels / TikTok). In
 ### 10. Keeps the hand-made feel
 Drawings change "on twos" like traditional animation, while camera, light and cloth move smoothly at full frame rate, exactly as TV anime does.
 
-> Great for dialogue sketches, short comedy series, explainer characters, VTuber-style shorts and ads.
-> Not meant to do alone: big camera rotations or complex full-body action and physics. Make those shots with a video model and bring them in as a layer (planned).
+### 11. Code-Driven Motion & Effects (Zero Video-Gen AI Needed)
+Inspired by Japanese layered cel-animation workflows, `project.json` supports declarative code-driven effects out of the box:
+- **Animated Props & Sprite FX**: `props[].motion` (parabolic throws, bobbing, rotation, scaling) and `props[].frames` (multi-frame splash / spark / flame loops).
+- **Dynamic Hue Shift**: `hue_shift` / `hue_keyframes` on any character or prop to recolor outfits or glowing objects on cue without redrawing.
+- **Code-Driven Water Ripple**: `look.water_ripple` adds real-time horizontal sine-wave water displacement to any static river or ocean background.
+- **CCTV Monitor Filter**: `look.cctv` adds monochrome surveillance tint, horizontal CRT scanlines, and subtle grain.
+- **Anime Speedlines & Impact Shake**: `effects.speedlines` for high-energy action cuts and `camera[].shake` for decaying impact camera shake.
+- **Bilingual Subtitles**: `dialogue[].text2` renders a clean secondary subtitle line underneath `text`.
+
+> Great for dialogue sketches, short comedy series, explainer characters, VTuber-style shorts, ads, and bilingual interactive episodes.
+> Not meant to do alone: big 3D camera rotations or complex continuous full-body fights — generate those shots with a video model and mix them in.
 
 ---
 
