@@ -33,6 +33,34 @@ def tint(im, rgb, amt):
     return out
 
 
+def hue_shift_rgba(im, deg):
+    """Rotate RGB hue by `deg` degrees while preserving alpha (Momotaro outfit/bottle color-shift trick)."""
+    deg = float(deg) % 360.0
+    if abs(deg) < 0.5:
+        return im
+    hsv = im.convert("RGB").convert("HSV")
+    arr = np.array(hsv, dtype=np.uint8)
+    arr[..., 0] = (arr[..., 0].astype(np.int32) + int(round(deg * 255.0 / 360.0))) % 256
+    out = Image.fromarray(arr, "HSV").convert("RGB")
+    out.putalpha(im.getchannel("A"))
+    return out
+
+
+def eval_hue(obj, t):
+    """Evaluate static `hue_shift` or animated `hue_keyframes: [[t, deg], ...]`."""
+    kfs = obj.get("hue_keyframes")
+    if not kfs:
+        return float(obj.get("hue_shift", 0.0))
+    if t <= kfs[0][0]:
+        return float(kfs[0][1])
+    for i in range(len(kfs) - 1):
+        t0, d0 = kfs[i]; t1, d1 = kfs[i + 1]
+        if t0 <= t <= t1:
+            p = (t - t0) / max(1e-6, t1 - t0)
+            return float(d0 + (d1 - d0) * p)
+    return float(kfs[-1][1])
+
+
 def bbox_anchor(im):
     a = np.array(im.getchannel("A")) > 128
     ys, xs = np.nonzero(a)
@@ -136,7 +164,108 @@ class Renderer:
             a = a * (1 - LG["haze"]) + np.array(LG["haze_rgb"]) / 255.0 * LG["haze"]
         if LG["vignette"] > 0:
             a = a * (1 - LG["vignette"] * self.vig)[..., None]
+        if LG.get("cctv"):
+            c = LG["cctv"]; amt = float(c.get("amount", 0.85))
+            lum = (a @ np.array([0.299, 0.587, 0.114], np.float32))[..., None]
+            tint_rgb = np.array(c.get("tint_rgb", [130, 240, 175]), np.float32) / 255.0
+            mono = lum * tint_rgb
+            a = a * (1 - amt) + mono * amt
+            scan = float(c.get("scanline_alpha", 0.22))
+            if scan > 0:
+                lines = np.ones((H, 1, 1), np.float32)
+                lines[::3, 0, 0] = 1.0 - scan
+                a = a * lines
+            gr = float(c.get("grain", 0.04))
+            if gr > 0:
+                rng = np.random.default_rng(int(t * 30) + 17)
+                a = a + (rng.random((H, W, 1), dtype=np.float32) - 0.5) * gr
         return Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8), "RGB").convert("RGBA")
+
+    def water_ripple_bg(self, t):
+        """Momotaro water-surface code ripple: horizontal sine displacement on [y_from..y_to]."""
+        wr = self.P["look"].get("water_ripple")
+        if not wr:
+            return self.bg.copy()
+        W, H = self.W, self.H
+        y0 = max(0, int(wr.get("y_from", H * 0.55)))
+        y1 = min(H, int(wr.get("y_to", H)))
+        if y1 <= y0:
+            return self.bg.copy()
+        amp = float(wr.get("amp", 6.0))
+        freq = float(wr.get("freq", 0.06))
+        speed = float(wr.get("speed", 3.2))
+        arr = np.array(self.bg)
+        band = arr[y0:y1]
+        bh = y1 - y0
+        yy = np.arange(bh, dtype=np.float32)
+        depth = np.clip(yy / max(1.0, bh), 0.15, 1.0)
+        shifts = np.round(np.sin(yy * freq + t * speed) * amp * depth).astype(int)
+        xx = np.arange(W, dtype=int)[None, :]
+        src_x = np.clip(xx - shifts[:, None], 0, W - 1)
+        arr[y0:y1] = band[np.arange(bh)[:, None], src_x]
+        return Image.fromarray(arr, "RGBA")
+
+    def speedlines_layer(self, t):
+        """Momotaro/anime action speedlines overlay (diagonal or radial)."""
+        sls = (self.P.get("effects") or {}).get("speedlines") or []
+        active = [s for s in sls if s.get("t0", 0) <= t < s.get("t1", 0)]
+        if not active:
+            return None
+        W, H = self.W, self.H
+        lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        d = ImageDraw.Draw(lay)
+        for s in active:
+            col = tuple(s.get("color", [255, 255, 255]))
+            al = int(255 * float(s.get("alpha", 0.65)))
+            dens = int(s.get("density", 48))
+            ang = math.radians(float(s.get("angle", -25)))
+            r = mulberry32(int(t * 24) * 31 + 7)
+            dx, dy = math.cos(ang) * W * 1.4, math.sin(ang) * W * 1.4
+            for _ in range(dens):
+                sx = (r() - 0.2) * W * 1.4
+                sy = (r() - 0.2) * H * 1.4
+                wd = 2 + int(r() * 5)
+                d.line([(sx - dx * 0.5, sy - dy * 0.5), (sx + dx * 0.5, sy + dy * 0.5)], fill=col + (al,), width=wd)
+        return lay
+
+    def draw_prop(self, f, pr, t):
+        """Draw static, fluttering, sprite-cycling (`frames`), hue-shifted, or code-animated (`motion`) prop."""
+        if not (pr.get("t_in", 0) <= t < (pr.get("t_out") if pr.get("t_out") is not None else 1e9)):
+            return
+        frames = pr.get("frames")
+        if frames:
+            fps_p = float(pr.get("fps", self.P["fps"]))
+            idx = int(max(0.0, t - pr.get("t_in", 0)) * fps_p) % len(frames)
+            src = frames[idx]
+        else:
+            src = pr.get("src")
+        if not src or not os.path.exists(self.path(src)):
+            return
+        sc = float(pr.get("scale", 1.0))
+        mot = pr.get("motion") or {}
+        px, py = float(pr.get("x", 0)), float(pr.get("y", 0))
+        rot = float(pr.get("rot", 0.0))
+        if mot:
+            t0 = float(mot.get("t0", pr.get("t_in", 0)))
+            t1 = float(mot.get("t1", pr.get("t_out") or self.P["duration"]))
+            p = T.clamp((t - t0) / max(1e-6, t1 - t0), 0.0, 1.0)
+            px += float(mot.get("dx", 0.0)) * p
+            py += float(mot.get("dy", 0.0)) * p - float(mot.get("arc_y", 0.0)) * math.sin(p * math.pi)
+            if mot.get("bob_amp"):
+                py += math.sin(2 * math.pi * t / float(mot.get("bob_period", 2.2)) + float(mot.get("bob_phase", 0))) * float(mot["bob_amp"])
+            if mot.get("scale_to") is not None:
+                sc = sc + (float(mot["scale_to"]) - sc) * p
+            if mot.get("rot_speed"):
+                rot += float(mot["rot_speed"]) * (t - t0)
+        im = self.flutter(pr, t) if pr.get("flutter") else self.sprite(src, sc, pr.get("tint", 1.0))[0]
+        hue = eval_hue(pr, t)
+        if abs(hue) >= 0.5:
+            im = hue_shift_rgba(im, hue)
+        if pr.get("flip"):
+            im = im.transpose(Image.FLIP_LEFT_RIGHT)
+        if abs(rot) >= 0.2:
+            im = im.rotate(-rot, resample=Image.BICUBIC, expand=True)
+        self.paste(f, im, round(px), round(py))
 
     # -------------------------------------------------------------- rain
     def _rain_tex(self):
@@ -217,6 +346,9 @@ class Renderer:
         py += (T.breath(C, t) if s["breath"] else 0) - s["bob"]
         if s["flip"]:
             im = im.transpose(Image.FLIP_LEFT_RIGHT)
+        hue = eval_hue(C, t)
+        if abs(hue) >= 0.5:
+            im = hue_shift_rgba(im, hue)
         if C.get("clip_y") is not None:
             im = im.crop((0, 0, im.width, max(1, min(im.height, C["clip_y"] - py))))
         self.paste(f, im, px, py)
@@ -255,37 +387,54 @@ class Renderer:
             lines.append(cur)
         boxes = [d.textbbox((0, 0), l, font=font) for l in lines]
         lh = max(b[3] - b[1] for b in boxes); gap = int(lh * 0.35); tot = lh * len(lines) + gap * (len(lines) - 1)
-        tw = max(b[2] - b[0] for b in boxes)
-        top = (H - self.P["subtitles"]["margin"] - tot) if y_center is None else int(y_center - tot / 2)
+        text2 = ln.get("text2") or ""
+        font2 = None
+        if text2 and getattr(self.font, "path", None):
+            sz2 = int((size or self.P["subtitles"]["size"]) * 0.66) if size else self.P["subtitles"].get("size2", 36)
+            font2 = ImageFont.truetype(self.font.path, sz2)
+        b2 = d.textbbox((0, 0), text2, font=font2) if (text2 and font2) else None
+        h2 = (b2[3] - b2[1] + 10) if b2 else 0
+        tw = max(max(b[2] - b[0] for b in boxes), (b2[2] - b2[0]) if b2 else 0)
+        tot_all = tot + h2
+        top = (H - self.P["subtitles"]["margin"] - tot_all) if y_center is None else int(y_center - tot_all / 2)
         bx = (W - tw) / 2
-        d.rounded_rectangle((bx - 34, top - 22, bx + tw + 34, top + tot + 26), 22, fill=(0, 0, 0, 165))
+        d.rounded_rectangle((bx - 34, top - 22, bx + tw + 34, top + tot_all + 26), 22, fill=(0, 0, 0, 165))
         col = tuple(self.P["characters"].get(ln["char"], {}).get("sub_color", [255, 255, 255]))
         for i, (l, b) in enumerate(zip(lines, boxes)):
             d.text(((W - (b[2] - b[0])) / 2 - b[0], top + i * (lh + gap) - b[1]), l, font=font, fill=col)
+        if b2:
+            d.text(((W - (b2[2] - b2[0])) / 2 - b2[0], top + tot + 10 - b2[1]), text2, font=font2, fill=(235, 238, 245))
 
     def frame(self, t, vertical=False):
         P, W, H = self.P, self.W, self.H
         td = T.draw_clock(P, t)
-        f = self.bg.copy()
+        f = self.water_ripple_bg(t)
         for _, kind, ref in self.items():
             if kind == "char":
                 self.draw_char(f, ref, t, td)
             elif kind == "occ":
                 f.alpha_composite(self.occ[ref])
             else:
-                pr = P["props"][ref]
-                if not (pr.get("t_in", 0) <= t < (pr.get("t_out") if pr.get("t_out") is not None else 1e9)) or not os.path.exists(self.path(pr["src"])):
-                    continue
-                im = self.flutter(pr, t) if pr.get("flutter") else self.sprite(pr["src"], pr["scale"], pr.get("tint", 1.0))[0]
-                if pr.get("flip"):
-                    im = im.transpose(Image.FLIP_LEFT_RIGHT)
-                self.paste(f, im, round(pr["x"]), round(pr["y"]))
+                self.draw_prop(f, P["props"][ref], t)
         f = self.light_pass(f, t)
+        sl = self.speedlines_layer(t)
+        if sl:
+            f.alpha_composite(sl)
         rl = self.rain_layer(t)
         if rl:
             f.alpha_composite(rl)
+        # Optional impact camera shake on active camera keyframes
+        shx = shy = 0.0
+        for k in P["camera"]:
+            amp = float(k.get("shake", 0.0))
+            if amp > 0 and k["t0"] <= t < k["t0"] + float(k.get("shake_dur", 0.35)):
+                dt = t - k["t0"]; dur_s = float(k.get("shake_dur", 0.35))
+                dec = 1.0 - dt / dur_s
+                shx += amp * dec * math.sin(95 * dt)
+                shy += amp * dec * math.cos(110 * dt)
         if vertical:                                 # 9:16: the window follows whoever is speaking
             x0, y0, w, h = T.vwindow(P, t, self.focus)
+            x0 = T.clamp(x0 + shx, 0, W - w); y0 = T.clamp(y0 + shy, 0, H - h)
             VW, VH = 1080, 1920
             f = f.resize((VW, VH), Image.LANCZOS, box=(x0, y0, x0 + w, y0 + h))
             ln = T.subtitle(P, t) if P["subtitles"]["show"] else None
@@ -294,9 +443,10 @@ class Renderer:
                 self.subtitle_box(f, ln, VW, VH, y_center=VH * V["sub_y"], size=V["sub_size"], wrap=VW - 160)
             return f.convert("RGB")
         z, cx, cy = T.camera(P, t)
-        if z != 1.0:
-            w, h = W / z, H / z
-            x0 = min(max(cx - w / 2, 0), W - w); y0 = min(max(cy - h / 2, 0), H - h)
+        if z != 1.0 or abs(shx) > 0.1 or abs(shy) > 0.1:
+            z_eff = max(z, 1.04 if (abs(shx) > 0.1 or abs(shy) > 0.1) else 1.0)
+            w, h = W / z_eff, H / z_eff
+            x0 = min(max(cx + shx - w / 2, 0), W - w); y0 = min(max(cy + shy - h / 2, 0), H - h)
             f = f.resize((W, H), Image.LANCZOS, box=(x0, y0, x0 + w, y0 + h))
         ln = T.subtitle(P, t) if P["subtitles"]["show"] else None
         if ln:

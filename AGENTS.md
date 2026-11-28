@@ -104,3 +104,24 @@ Open `http://127.0.0.1:8765/` and wait for `window.__xsheet?.ready === true`.
 - Variants & weather: `variant-<slot>-<opt>`, `preset-sunny|dusk|rainy|night|rainy_night`
 
 For detailed tutorials and copy-paste user prompts, see [docs/agent-guide.md](docs/agent-guide.md).
+
+---
+
+## Code-Driven Motion & Effects (Momotaro Cel-Animation Extensions)
+
+Zero video-generation AI required — combine static AI layers with declarative code-driven motion in `project.json`:
+- **Animated Props (`props[].motion` & `props[].frames`)**:
+  - `frames: ["assets/sfx/splash_1.png", ...], fps: 12` — cycle multi-frame sprite effects (splashes, sparks, flames).
+  - `motion: {t0, t1, dx, dy, arc_y, bob_amp, bob_period, rot_speed, scale_to}` — smooth parabolic throws, floating bobbing, spinning devices, or cloud parallax.
+- **Dynamic Hue Shift (`hue_shift` / `hue_keyframes`)** on characters or props:
+  - `hue_keyframes: [[0.0, 0], [4.0, 140]]` — shift outfit or glowing energy colors on cue without redrawing sprites.
+- **Water Ripple (`look.water_ripple`)**:
+  - `{y_from: 600, y_to: 1080, amp: 6, freq: 0.06, speed: 3.2}` — real-time horizontal sine-wave water surface animation on any static background.
+- **CCTV Surveillance Filter (`look.cctv`)**:
+  - `{tint_rgb: [130, 240, 175], scanline_alpha: 0.22, grain: 0.04, amount: 0.85}` — monochrome scanline security-monitor aesthetic.
+- **Anime Speedlines (`effects.speedlines`)**:
+  - `[{t0: 5.0, t1: 6.5, angle: -25, color: [255, 255, 255], density: 48, alpha: 0.65}]` — high-energy action background lines.
+- **Camera Impact Shake (`camera[].shake`)**:
+  - `{t0: 5.2, t1: 5.6, zoom: 1.15, cx: 960, cy: 540, shake: 18, shake_dur: 0.35}` — punchy decaying impact camera shake.
+- **Bilingual Subtitles (`dialogue[].text2`)**:
+  - Optional second line rendered cleanly underneath `text` (e.g. EN primary + ZH secondary, or TH primary + EN secondary).

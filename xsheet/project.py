@@ -27,10 +27,12 @@ LOOK_DEFAULT = {
     "sun_rgb": [255, 196, 130], "dapple_amount": 0.0, "dapple_box": [0, 0, 960, 1080],
     "lamp_rgb": [255, 190, 120], "lamp_min": 0.0, "lamp_max": 0.0, "lamps": [],
     "saturation": 1.0, "haze": 0.0, "haze_rgb": [175, 182, 195], "vignette": 0.0,
+    "water_ripple": None,   # optional: {y_from, y_to, amp, freq, speed}
+    "cctv": None,           # optional: {tint_rgb, scanline_alpha, grain, amount}
 }
 WEATHER_DEFAULT = {"rain": 0.0, "rain_wind": 0.2, "rain_speed": 1.0, "splash": 0.6,
                    "rain_rgb": [210, 220, 235], "rain_db": -30}
-SUB_DEFAULT = {"show": True, "size": 54, "margin": 60, "font": None}
+SUB_DEFAULT = {"show": True, "size": 54, "size2": 36, "margin": 60, "font": None}
 
 
 def blank(title="New scene", duration=10.0):
@@ -46,6 +48,8 @@ def normalize(P):
     P["subtitles"] = {**SUB_DEFAULT, **P.get("subtitles", {})}
     for k in ("props", "occluders", "clips", "dialogue", "blinks", "camera"):
         P.setdefault(k, [])
+    P.setdefault("effects", {})
+    P["effects"].setdefault("speedlines", [])
     P.setdefault("characters", {})
     for cid, C in P["characters"].items():
         C.setdefault("name", cid); C.setdefault("x", 0); C.setdefault("y", 0); C.setdefault("scale", 1.0)
