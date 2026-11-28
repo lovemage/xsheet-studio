@@ -7,11 +7,11 @@
 
 Layers: background -> characters / props / occluders by z -> light pass (grade, dapple, lamps, haze,
 vignette) -> rain -> camera crop -> subtitles.  editor/js/stage.js mirrors this file."""
-import math, os, shutil, subprocess, sys
+import json, math, os, shutil, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
 
-from . import project as prj, timing as T
+from . import project as prj, timing as T, motion as M
 from .prng import mulberry32
 
 
@@ -69,6 +69,48 @@ def bbox_anchor(im):
     return (xs.min() + xs.max()) / 2, ys.max()
 
 
+# ------------------------------------------------------------------ animation-principle image ops
+def squash_im(im, anc, sy, keep_area=True, anchor="bottom"):
+    """Squash / stretch a sprite around its feet (or centre).  -> (image, dx, dy) to add to the paste position
+    so the anchor point stays where it was."""
+    if abs(sy - 1.0) < 1e-3:
+        return im, 0.0, 0.0
+    sx, sy = M.squash_scale(sy, keep_area)
+    w2, h2 = max(1, round(im.width * sx)), max(1, round(im.height * sy))
+    out = im.resize((w2, h2), Image.LANCZOS)
+    ax, ay = anc if anchor == "bottom" else (im.width / 2, im.height / 2)
+    return out, ax - ax * w2 / im.width, ay - ay * h2 / im.height
+
+
+def fade(im, a):
+    out = im.copy()
+    out.putalpha(im.getchannel("A").point(lambda v: int(v * a)))
+    return out
+
+
+def rotate_about(im, pivot, deg):
+    """Rotate around a pivot (e.g. where a tail meets the body).  -> (image, pivot position inside it)."""
+    px, py = pivot
+    W2 = int(math.ceil(2 * max(px, im.width - px))) + 2
+    H2 = int(math.ceil(2 * max(py, im.height - py))) + 2
+    can = Image.new("RGBA", (W2, H2), (0, 0, 0, 0))
+    can.paste(im, (round(W2 / 2 - px), round(H2 / 2 - py)))
+    if abs(deg) >= 0.1:
+        can = can.rotate(-deg, resample=Image.BICUBIC, expand=False)
+    return can, (W2 / 2, H2 / 2)
+
+
+def json_key(o):
+    return json.dumps(o, sort_keys=True)
+
+
+def active_smear(obj, t):
+    for sm in obj.get("smear") or []:
+        if sm.get("t0", 0) <= t < sm.get("t1", sm.get("t0", 0) + 0.05):
+            return sm
+    return None
+
+
 class Renderer:
     def __init__(self, project_dir, variants=None):
         self.dir = os.path.abspath(project_dir)
@@ -76,7 +118,9 @@ class Renderer:
         if variants:
             prj.apply_variants(P, self.dir, variants)
         self.W, self.H = P["size"]; self.fps = P["fps"]
+        self.out_fps = 30                  # output frame rate; render() sets it.  Shake/smear/tremor run on it.
         self.cache = {}
+        self.fx = T.fx_events(P)
         self._bg(); self._light_tex(); self._rain_tex()
         fonts = [P["subtitles"].get("font"), r"C:\Windows\Fonts\msjhbd.ttc", r"C:\Windows\Fonts\msjh.ttc",
                  "/System/Library/Fonts/PingFang.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
@@ -228,8 +272,31 @@ class Renderer:
                 d.line([(sx - dx * 0.5, sy - dy * 0.5), (sx + dx * 0.5, sy + dy * 0.5)], fill=col + (al,), width=wd)
         return lay
 
+    def prop_pose(self, pr, t):
+        """-> (x, y, scale, rot) of a prop at t from its `motion` (eased, on an arc, bobbing, spinning)."""
+        sc = float(pr.get("scale", 1.0))
+        mot = pr.get("motion") or {}
+        px, py = float(pr.get("x", 0)), float(pr.get("y", 0))
+        rot = float(pr.get("rot", 0.0))
+        if mot:
+            t0 = float(mot.get("t0", pr.get("t_in", 0)))
+            t1 = float(mot.get("t1", pr.get("t_out") or self.P["duration"]))
+            lp = T.clamp((t - t0) / max(1e-6, t1 - t0), 0.0, 1.0)
+            p = M.ease(mot.get("ease"), lp)
+            ox, oy = M.path((0, 0), (float(mot.get("dx", 0.0)), float(mot.get("dy", 0.0))), lp, mot.get("ease"),
+                            mot.get("ease_x"), mot.get("ease_y"), mot.get("arc_y", 0.0))
+            px += ox; py += oy
+            if mot.get("bob_amp"):
+                py += math.sin(2 * math.pi * t / float(mot.get("bob_period", 2.2)) + float(mot.get("bob_phase", 0))) * float(mot["bob_amp"])
+            if mot.get("scale_to") is not None:
+                sc = sc + (float(mot["scale_to"]) - sc) * p
+            if mot.get("rot_speed"):
+                rot += float(mot["rot_speed"]) * (t - t0)
+        return px, py, sc, rot
+
     def draw_prop(self, f, pr, t):
-        """Draw static, fluttering, sprite-cycling (`frames`), hue-shifted, or code-animated (`motion`) prop."""
+        """Draw static, fluttering, sprite-cycling (`frames`), hue-shifted, code-animated (`motion`), squashed
+        (`squash`), smeared (`smear`) or character-attached spring (`follow`) prop."""
         if not (pr.get("t_in", 0) <= t < (pr.get("t_out") if pr.get("t_out") is not None else 1e9)):
             return
         frames = pr.get("frames")
@@ -241,31 +308,182 @@ class Renderer:
             src = pr.get("src")
         if not src or not os.path.exists(self.path(src)):
             return
-        sc = float(pr.get("scale", 1.0))
-        mot = pr.get("motion") or {}
-        px, py = float(pr.get("x", 0)), float(pr.get("y", 0))
-        rot = float(pr.get("rot", 0.0))
-        if mot:
-            t0 = float(mot.get("t0", pr.get("t_in", 0)))
-            t1 = float(mot.get("t1", pr.get("t_out") or self.P["duration"]))
-            p = T.clamp((t - t0) / max(1e-6, t1 - t0), 0.0, 1.0)
-            px += float(mot.get("dx", 0.0)) * p
-            py += float(mot.get("dy", 0.0)) * p - float(mot.get("arc_y", 0.0)) * math.sin(p * math.pi)
-            if mot.get("bob_amp"):
-                py += math.sin(2 * math.pi * t / float(mot.get("bob_period", 2.2)) + float(mot.get("bob_phase", 0))) * float(mot["bob_amp"])
-            if mot.get("scale_to") is not None:
-                sc = sc + (float(mot["scale_to"]) - sc) * p
-            if mot.get("rot_speed"):
-                rot += float(mot["rot_speed"]) * (t - t0)
+        if pr.get("follow"):
+            return self.draw_follow(f, pr, src, t)
+        px, py, sc, rot = self.prop_pose(pr, t)
         im = self.flutter(pr, t) if pr.get("flutter") else self.sprite(src, sc, pr.get("tint", 1.0))[0]
         hue = eval_hue(pr, t)
         if abs(hue) >= 0.5:
             im = hue_shift_rgba(im, hue)
         if pr.get("flip"):
             im = im.transpose(Image.FLIP_LEFT_RIGHT)
+        if pr.get("squash"):
+            im, sdx, sdy = squash_im(im, bbox_anchor(im), M.keys(pr["squash"], t, 1.0),
+                                     pr.get("squash_area", True), pr.get("squash_anchor", "bottom"))
+            px += sdx; py += sdy
         if abs(rot) >= 0.2:
             im = im.rotate(-rot, resample=Image.BICUBIC, expand=True)
+        sm = active_smear(pr, t)
+        if sm:
+            qx, qy, _, _ = self.prop_pose(pr, t - 1 / self.out_fps)
+            return self.draw_smear(f, im, px, py, sm, ((px - qx) * 1.5, (py - qy) * 1.5))
         self.paste(f, im, round(px), round(py))
+
+    # -------------------------------------------------------------- 2D ink-line effects (effects.fx / action fx)
+    FX_LIFE = {"puff": 0.4, "shock": 0.17, "sweat": 0.45, "impact": 0.22}
+    INK = (34, 28, 26, 255)
+
+    def fx_layer(self, t):
+        """Code-drawn comic effects in the series' ink style (thick dark outline, flat fill), fired at a moment:
+          puff    dust puffs pushed out both ways along the ground (take-off, landing, skid)  side: both|left|right
+          shock   radial shock lines around a head (surprise, the 'take')                     lines: 8
+          sweat   drops thrown off on an arc (strain, getting caught)                         drops: 2, dir: 1|-1
+          impact  expanding ring + one frame of local white flash (heavy hits only)
+        Position: x, y — or char + dx, dy (from the character's top-left, taken at the moment it fires)."""
+        live = [(i, e) for i, e in enumerate(self.fx)
+                if e.get("t", 0) <= t < e.get("t", 0) + float(e.get("life", self.FX_LIFE.get(e.get("type"), 0.3)))]
+        if not live:
+            return None
+        lay = Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+        for i, e in live:
+            if e.get("char"):
+                q = self.char_point(e["char"], e["t"], (e.get("dx", 0), e.get("dy", 0)))
+                if not q:
+                    continue
+                x, y = q[0], q[1]
+            else:
+                x, y = float(e.get("x", self.W / 2)), float(e.get("y", self.H / 2))
+            life = float(e.get("life", self.FX_LIFE.get(e.get("type"), 0.3)))
+            p = (t - e["t"]) / life; s = float(e.get("scale", 1.0)); r = mulberry32(i * 7919 + 13)
+            getattr(self, "fx_" + e.get("type", "puff"), self.fx_puff)(d, x, y, p, s, e, r, t - e["t"])
+        return lay
+
+    def fx_puff(self, d, x, y, p, s, e, r, dt):
+        side = e.get("side", "both"); dirs = {"both": (-1, 1), "left": (-1,), "right": (1,)}.get(side, (-1, 1))
+        ease = 1 - (1 - p) ** 2; al = int(255 * (1 - p) ** 1.5)
+        for sg in dirs:
+            for k in range(3):
+                jit = r()
+                cx = x + sg * (18 + (40 + 30 * k) * ease) * s
+                cy = y - (6 + 14 * k * ease + 6 * jit) * s
+                rad = (9 + 8 * k + 12 * ease) * s * (1 - 0.35 * p)
+                d.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=(244, 236, 220, al),
+                          outline=self.INK[:3] + (al,), width=max(2, round(3 * s)))
+
+    def fx_shock(self, d, x, y, p, s, e, r, dt):
+        n = int(e.get("lines", 8)); grow = 1 + 0.35 * min(1.0, p * 2)
+        for k in range(n):
+            a = 2 * math.pi * (k + 0.5 * r()) / n
+            r0, r1 = 70 * s * grow, (105 + 20 * r()) * s * grow
+            d.line((x + math.cos(a) * r0, y + math.sin(a) * r0, x + math.cos(a) * r1, y + math.sin(a) * r1),
+                   fill=self.INK, width=max(3, round(6 * s)))
+
+    def fx_sweat(self, d, x, y, p, s, e, r, dt):
+        sg = float(e.get("dir", 1))
+        for k in range(int(e.get("drops", 2))):
+            vx = sg * (160 + 120 * r()) * s; vy = -(260 + 120 * r()) * s; g = 1400 * s
+            tt = max(0.0, dt - 0.04 * k)
+            cx, cy = x + vx * tt + sg * 14 * k * s, y + vy * tt + 0.5 * g * tt * tt
+            rad = 11 * s; al = int(255 * (1 - p))
+            d.polygon([(cx, cy - rad * 2.1), (cx - rad, cy), (cx + rad, cy)], fill=(160, 210, 255, al))
+            d.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=(160, 210, 255, al), outline=self.INK[:3] + (al,), width=max(2, round(3 * s)))
+            d.line((cx, cy - rad * 2.1, cx - rad, cy - 2), fill=self.INK[:3] + (al,), width=max(2, round(3 * s)))
+            d.line((cx, cy - rad * 2.1, cx + rad, cy - 2), fill=self.INK[:3] + (al,), width=max(2, round(3 * s)))
+
+    def fx_impact(self, d, x, y, p, s, e, r, dt):
+        if dt < 1.0 / self.out_fps:                      # one output frame of local flash
+            rf = 85 * s; d.ellipse((x - rf, y - rf, x + rf, y + rf), fill=(255, 255, 255, 215))
+        rad = (24 + 110 * (1 - (1 - p) ** 2)) * s; w = max(2, round(12 * s * (1 - p)))
+        d.ellipse((x - rad, y - rad, x + rad, y + rad), outline=self.INK[:3] + (int(255 * (1 - p)),), width=w)
+
+    # -------------------------------------------------------------- smear (fastest 1–2 frames only)
+    def draw_smear(self, f, im, px, py, sm, vel):
+        """Ghost copies trail behind the motion and the drawing stretches along it, leading edge kept.
+        sm: {t0, t1, dx, dy, ghosts: 3, stretch: 0.6, alpha: 0.5}; dx/dy = direction and length of the motion
+        (omitted -> measured from the movement itself)."""
+        dx = float(sm["dx"]) if sm.get("dx") is not None else vel[0]
+        dy = float(sm["dy"]) if sm.get("dy") is not None else vel[1]
+        if math.hypot(dx, dy) < 1:
+            return self.paste(f, im, round(px), round(py))
+        g = int(sm.get("ghosts", 3)); al = float(sm.get("alpha", 0.5)); st = float(sm.get("stretch", 0.6))
+        for k in range(g, 0, -1):
+            self.paste(f, fade(im, al * (1 - k / (g + 1))), round(px - dx * k / g), round(py - dy * k / g))
+        if abs(dx) >= abs(dy):
+            s = 1 + st * min(1.0, abs(dx) / max(1, im.width))
+            w2 = max(1, round(im.width * s)); im2 = im.resize((w2, im.height), Image.LANCZOS)
+            x2 = px - (w2 - im.width) if dx > 0 else px
+            self.paste(f, im2, round(x2), round(py))
+        else:
+            s = 1 + st * min(1.0, abs(dy) / max(1, im.height))
+            h2 = max(1, round(im.height * s)); im2 = im.resize((im.width, h2), Image.LANCZOS)
+            y2 = py - (h2 - im.height) if dy > 0 else py
+            self.paste(f, im2, round(px), round(y2))
+
+    # -------------------------------------------------------------- follow-through (prop.follow)
+    def char_point(self, cid, t, rel):
+        """Screen point of `rel` (px from the character's top-left, base drawing) at t, following the character's
+        move / breath / bob / mirror / squash.  -> (x, y, flip) or None when the character is not drawn."""
+        P = self.P; C = P["characters"].get(cid)
+        if not C:
+            return None
+        s = T.char_state(P, cid, t, T.draw_clock(P, t))
+        if not s:
+            return None
+        base = T.base_cel(C)
+        bim, (bax, bay) = self.cel(cid, base) if base and os.path.exists(self.path(C["cels"][base])) else (None, (0, 0))
+        bw = bim.width if bim else 0
+        rx, ry = float(rel[0]), float(rel[1])
+        if s["flip"]:
+            rx = bw - rx
+        sx, sy = M.squash_scale(s.get("sy", 1.0))
+        rx = bax + (rx - bax) * sx; ry = bay + (ry - bay) * sy
+        x = C["x"] + s["off"][0] + rx
+        y = C["y"] + s["off"][1] + (T.breath(C, t) if s["breath"] else 0) - s["bob"] + ry
+        return x, y, s["flip"]
+
+    def follow_track(self, pr):
+        key = ("follow", pr.get("id"), json_key(pr["follow"]))
+        if key not in self.cache:
+            F = pr["follow"]; rate = M.SPRING_RATE; last = [None]
+
+            def target(tt):
+                q = self.char_point(F["char"], tt, (F.get("dx", 0), F.get("dy", 0)))
+                if q:
+                    last[0] = q[:2]
+                return last[0] or (0.0, 0.0)
+            tr = M.spring_track(target, self.P["duration"], F.get("freq", 3.0), F.get("damping", 0.2), rate)
+            if F.get("hysteresis"):                    # pixel-art: no flicker from sub-pixel wobble
+                hx = M.hysteresis([a for a, _ in tr], F["hysteresis"]); hy = M.hysteresis([b for _, b in tr], F["hysteresis"])
+                tr = list(zip(hx, hy))
+            self.cache[key] = (rate, tr)
+        return self.cache[key]
+
+    def draw_follow(self, f, pr, src, t):
+        """A prop hung on a character (hair, tail, strap, leaf, scarf) that lags behind and swings 2–3 times
+        before it settles.  follow: {char, dx, dy, pivot: [x, y] source px, freq: 3, damping: 0.2,
+        swing: deg per px of sideways lag, swing_y: deg per px of vertical lag, max_deg: 35, lag: 0..1}"""
+        F = pr["follow"]
+        q = self.char_point(F["char"], t, (F.get("dx", 0), F.get("dy", 0)))
+        if not q:
+            return
+        x, y, flip = q
+        rate, tr = self.follow_track(pr)
+        lx, ly = tr[min(len(tr) - 1, max(0, int(round(t * rate))))]
+        sgn = -1 if flip else 1
+        ang = float(F.get("swing", 0.6)) * lx + float(F.get("swing_y", 0.0)) * ly * sgn
+        mx = float(F.get("max_deg", 35)); ang = max(-mx, min(mx, ang)) + float(pr.get("rot", 0.0)) * sgn
+        sc = float(pr.get("scale", 1.0))
+        im = self.sprite(src, sc, pr.get("tint", 1.0))[0]
+        hue = eval_hue(pr, t)
+        if abs(hue) >= 0.5:
+            im = hue_shift_rgba(im, hue)
+        piv = F.get("pivot")
+        pvx, pvy = (piv[0] * sc, piv[1] * sc) if piv else (im.width / 2, im.height / 2)
+        if flip != bool(pr.get("flip")):
+            im = im.transpose(Image.FLIP_LEFT_RIGHT); pvx = im.width - pvx
+        im, (cx, cy) = rotate_about(im, (pvx, pvy), ang)
+        lag = float(F.get("lag", 0.0))
+        self.paste(f, im, round(x + lx * lag - cx), round(y + ly * lag - cy))
 
     # -------------------------------------------------------------- rain
     def _rain_tex(self):
@@ -349,9 +567,36 @@ class Renderer:
         hue = eval_hue(C, t)
         if abs(hue) >= 0.5:
             im = hue_shift_rgba(im, hue)
+        sy = s.get("sy", 1.0)
+        if abs(sy - 1.0) >= 1e-3:                      # squash & stretch around the feet
+            anc = bbox_anchor(im) if s["flip"] else self.cel(cid, s["cel"])[1]
+            im, sdx, sdy = squash_im(im, anc, sy, C.get("squash_area", True), C.get("squash_anchor", "bottom"))
+            px = round(px + sdx); py = round(py + sdy)
         if C.get("clip_y") is not None:
             im = im.crop((0, 0, im.width, max(1, min(im.height, C["clip_y"] - py))))
+        sm = active_smear(C, t)
+        if sm:
+            tp = t - 1 / self.out_fps
+            a = T.char_state(self.P, cid, tp, T.draw_clock(self.P, tp))
+            vel = ((s["off"][0] - a["off"][0]) * 1.5, (s["off"][1] - a["off"][1]) * 1.5) if a else (0.0, 0.0)
+            return self.draw_smear(f, im, px, py, sm, vel)
+        tr = next((x for x in C.get("tremble") or [] if x.get("t0", 0) <= t < x.get("t1", 0)), None)
+        if tr:
+            return self.draw_tremble(f, im, px, py, tr, t)
         self.paste(f, im, px, py)
+
+    def draw_tremble(self, f, im, px, py, tr, t):
+        """Strain tremor: the body jitters 1–2 px on every output frame while everything above head_y (fraction
+        of the drawing's height, default 0.38) is counter-shifted back, so the head stays locked."""
+        dx, dy = M.tremble(tr, t, self.out_fps)
+        if not dx and not dy:
+            return self.paste(f, im, px, py)
+        hy = max(1, min(im.height - 1, round(im.height * float(tr.get("head_y", 0.38)))))
+        if tr.get("head_lock", True):
+            self.paste(f, im.crop((0, hy, im.width, im.height)), px + dx, py + hy + dy)
+            self.paste(f, im.crop((0, 0, im.width, hy)), px, py)
+        else:
+            self.paste(f, im, px + dx, py + dy)
 
     def items(self):
         P = self.P
@@ -423,15 +668,14 @@ class Renderer:
         rl = self.rain_layer(t)
         if rl:
             f.alpha_composite(rl)
-        # Optional impact camera shake on active camera keyframes
+        fl = self.fx_layer(t)
+        if fl:
+            f.alpha_composite(fl)
+        # Camera shake on the impact frames only (motion.impact_shake: one offset per output frame, decaying)
         shx = shy = 0.0
         for k in P["camera"]:
-            amp = float(k.get("shake", 0.0))
-            if amp > 0 and k["t0"] <= t < k["t0"] + float(k.get("shake_dur", 0.35)):
-                dt = t - k["t0"]; dur_s = float(k.get("shake_dur", 0.35))
-                dec = 1.0 - dt / dur_s
-                shx += amp * dec * math.sin(95 * dt)
-                shy += amp * dec * math.cos(110 * dt)
+            dx, dy = M.impact_shake(k, t, self.out_fps)
+            shx += dx; shy += dy
         if vertical:                                 # 9:16: the window follows whoever is speaking
             x0, y0, w, h = T.vwindow(P, t, self.focus)
             x0 = T.clamp(x0 + shx, 0, W - w); y0 = T.clamp(y0 + shy, 0, H - h)
@@ -456,6 +700,7 @@ class Renderer:
 
 def render(project_dir, fps=30, preview=None, out_name=None, progress=print, variants=None, vertical=False):
     R = Renderer(project_dir, variants)
+    R.out_fps = fps
     out = os.path.join(R.dir, "out"); os.makedirs(out, exist_ok=True)
     if preview:
         paths = []

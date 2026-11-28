@@ -4,6 +4,7 @@ import { S, emit, changed, pushUndo, snapshot, select, tr, dname } from "./state
 import { $, clamp, smooth, pyround, mulberry32, canvas, loadImage } from "./util.js";
 import { sprite, scaled, url } from "./assets.js";
 import * as T from "./timing.js";
+import * as M from "./motion.js";
 
 export let SC = 2 / 3, PW = 1280, PH = 720;
 let W = 1920, H = 1080;
@@ -203,7 +204,15 @@ function drawChar(g, cid, t, td, hits) {
   } else { px = pyround(C.x + st.off[0]); py = pyround(C.y + st.off[1]); }
   py += (st.breath ? T.breath(C, t) : 0) - st.bob;
   const cropH = C.clip_y != null ? C.clip_y - py : null;
-  if (!S.hidden["char:" + cid]) blit(g, sp, s, px, py, st.flip, 1, cropH);
+  if (!S.hidden["char:" + cid]) {
+    const sy = st.sy ?? 1;
+    if (Math.abs(sy - 1) >= 1e-3) {             // squash & stretch around the feet (sx = 1/sy), like render.py
+      const [sx, sy2] = M.squashScale(sy, C.squash_area !== false), center = C.squash_anchor === "center";
+      const ax = center ? sp.w * s / 2 : st.flip ? sp.w * s - sp.ax * s : sp.ax * s, ay = center ? sp.h * s / 2 : sp.ay * s;
+      g.save(); g.translate((px + ax) * SC, (py + ay) * SC); g.scale(sx, sy2); g.translate(-(px + ax) * SC, -(py + ay) * SC);
+      blit(g, sp, s, px, py, st.flip, 1, cropH); g.restore();
+    } else blit(g, sp, s, px, py, st.flip, 1, cropH);
+  }
   hits.push({ kind: "char", id: cid, sp, x: px, y: py, s, flip: st.flip, maxY: C.clip_y ?? 1e9 });
 }
 function drawItem(g, e, t, td, hits) {
@@ -214,6 +223,15 @@ function drawItem(g, e, t, td, hits) {
   const sp = sprite(pr.src); if (!sp || sp.missing) return;
   if (!S.hidden[e.key]) {
     if (pr.flutter) { const f = flutter(pr, t); if (f) { if (pr.flip) { g.save(); g.translate(Math.round(pr.x * SC) + f.width, 0); g.scale(-1, 1); g.drawImage(f, 0, Math.round(pr.y * SC)); g.restore(); } else g.drawImage(f, Math.round(pr.x * SC), Math.round(pr.y * SC)); } }
+    else if (pr.follow) {                       // hung on a character: placed at its attach point (the spring swing is export-only)
+      const F = pr.follow, C = P.characters[F.char], st = C && T.charState(P, F.char, t, td);
+      if (st) {
+        const s = pr.scale ?? 1, flip = st.flip !== !!pr.flip, b = sprite(C.cels[T.baseCel(C)]), bw = b && !b.missing ? b.w * C.scale : 0;
+        const ax = C.x + st.off[0] + (st.flip ? bw - (F.dx || 0) : F.dx || 0), ay = C.y + st.off[1] + (st.breath ? T.breath(C, t) : 0) - st.bob + (F.dy || 0);
+        const pv = F.pivot ? [F.pivot[0] * s, F.pivot[1] * s] : [sp.w * s / 2, sp.h * s / 2], pvx = flip ? sp.w * s - pv[0] : pv[0];
+        blit(g, sp, s, pyround(ax - pvx), pyround(ay - pv[1]), flip, pr.tint ?? 1);
+      }
+    }
     else blit(g, sp, pr.scale, pyround(pr.x), pyround(pr.y), !!pr.flip, pr.tint ?? 1);
   }
   hits.push({ kind: "prop", i: e.i, id: pr.id, sp, x: pr.x, y: pr.y, s: pr.scale, flip: !!pr.flip, maxY: 1e9 });

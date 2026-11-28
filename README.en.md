@@ -67,6 +67,18 @@ Inspired by Japanese layered cel-animation workflows, `project.json` supports de
 - **Anime Speedlines & Impact Shake**: `effects.speedlines` for high-energy action cuts and `camera[].shake` for decaying impact camera shake.
 - **Bilingual Subtitles**: `dialogue[].text2` renders a clean secondary subtitle line underneath `text`.
 
+### 12. Disney's 12 animation principles built in (not "key poses + linear tween")
+Implemented after measuring KANA's "AI × Disney's 12 principles" BEFORE/AFTER video frame by frame — see [docs/animation-principles.md](docs/animation-principles.md):
+- **Slow in / out & arcs**: `move.ease` / `ease_x` / `ease_y`, `move.arc` (jumps keep x linear, y on a gravity parabola with hang time).
+- **Squash & stretch**: `squash` keyframes, feet-anchored, area kept (`sx = 1/sy`).
+- **X-sheet timing**: per-action `rate` (30 = on ones for smears / contacts) and per-drawing `timing: [3, 1, 1, 4]`.
+- **Follow-through**: `props[].follow` hangs hair / tails / scarves on a character with a 240 Hz spring that swings 2–3 times after a stop.
+- **Weight & effort**: `tremble` — 1–2 px body tremor with the head locked.
+- **Smears, impact shake, ink effects**: `smear` (fastest 1–2 frames), impact-style `camera[].shake`, `effects.fx` (dust puffs, shock lines, sweat, impact rings).
+- **Automatic checks**: `anim:` hints in `validate`, `audit` for projects (area, arcs, determinism) and videos (finds constant-speed plateaus).
+- **Demo**: `examples/principles-demo`; `--variant style=before` renders the same scene the linear way for an A/B.
+- Agents load the workflow from `.claude/skills/animation-principles/SKILL.md`.
+
 > Great for dialogue sketches, short comedy series, explainer characters, VTuber-style shorts, ads, and bilingual interactive episodes.
 > Not meant to do alone: big 3D camera rotations or complex continuous full-body fights — generate those shots with a video model and mix them in.
 
@@ -135,7 +147,10 @@ python -m xsheet render my-scene --variant weather=night
 python -m xsheet render my-scene --vertical            # 9:16, the camera follows the speaker
 python -m xsheet build  my-scene --layout --blinks   # re-measure lines, lay them out, make blinks
 python -m xsheet tts    my-scene --yes               # optional: fal.ai MiniMax voices (needs FAL_KEY)
-python -m xsheet validate my-scene --json            # verify assets, references, and timing (for automation / Agents)
+python -m xsheet validate my-scene --json            # verify assets, references, timing (+ 'anim:' principle hints)
+python -m xsheet audit my-scene                      # squash keeps area, jump arcs, byte-identical re-render
+python -m xsheet audit my-scene/out/my-scene_30fps.mp4 --deshake --plot audit.png   # motion curve: linear plateaus, short holds
+python -m unittest discover -s tests                 # principle checks + editor/renderer parity
 ```
 
 ### AI Agent Automation

@@ -7,6 +7,25 @@ Choose the lowest-friction mode your environment supports:
 2. **Mode B — Local HTTP REST API** *(Recommended for n8n, Dify, remote/sandboxed automation)*
 3. **Mode C — Browser / Playwright** *(Recommended when visually driving or recording the editor UI)*
 
+> **Before you animate anything, load the animation-principles skill** — `.claude/skills/animation-principles/SKILL.md`
+> (Claude Code picks it up automatically; other agents: read the file). Full rationale and starting numbers:
+> `docs/animation-principles.md`. Every field: `docs/project-format.md`. Worked example with a BEFORE/AFTER variant:
+> `examples/principles-demo`. A project is not done until `validate` shows no `anim:` warnings (or each one is justified),
+> `audit <project>` passes, and `audit <render.mp4> --deshake` shows no constant-speed `plateau`.
+
+## Document index
+
+| File | Use it for |
+|---|---|
+| `AGENTS.md` (this file) | Entry point: modes, CLI, REST, browser bridge |
+| `.claude/skills/animation-principles/SKILL.md` | **How to animate**: timing table, easing, arcs, squash, follow-through, accents, acting, sound, verification |
+| `docs/animation-principles.md` | The why and the numbers behind the skill (measured from KANA's BEFORE/AFTER video) |
+| `docs/project-format.md` | Every `project.json` / `variants.json` field |
+| `docs/agent-guide.md` | Copy-paste prompts and tutorials (繁中 / English) |
+| `docs/ai-image-guide.md` | Making the still layers with image AI |
+| `examples/principles-demo` | Every principle in one 7.5 s scene; `--variant style=before` renders the linear version |
+| `tests/test_animation.py` | `python -m unittest discover -s tests` — principle checks + editor/renderer parity |
+
 ---
 
 ## Mode A: Files + CLI Workflow (Zero Browser Needed)
@@ -55,6 +74,15 @@ python -m xsheet render <project_dir> --fps 30
 python -m xsheet render <project_dir> --fps 30 --vertical
 python -m xsheet render <project_dir> --fps 30 --variant script=s3 --variant weather=rainy_night
 ```
+
+### 8. Motion audit (animation principles)
+```bash
+python -m xsheet audit <project_dir>                     # squash keeps area, jump arcs have gravity, re-render is identical
+python -m xsheet audit <project_dir>/out/<name>_30fps.mp4 --deshake --plot <project_dir>/out/audit.png
+```
+`plateau` = the subject kept the same velocity vector (a linear slide: add an ease / arc / anticipation).
+`short hold` = a pose held < 0.4 s between two big moves. `frozen` = ≥ 1 s with zero change.
+Use `--crop x,y,w,h` when the background itself moves (rain, ripples). Works on any MP4, including AI-video cuts.
 
 ---
 
@@ -112,7 +140,7 @@ For detailed tutorials and copy-paste user prompts, see [docs/agent-guide.md](do
 Zero video-generation AI required — combine static AI layers with declarative code-driven motion in `project.json`:
 - **Animated Props (`props[].motion` & `props[].frames`)**:
   - `frames: ["assets/sfx/splash_1.png", ...], fps: 12` — cycle multi-frame sprite effects (splashes, sparks, flames).
-  - `motion: {t0, t1, dx, dy, arc_y, bob_amp, bob_period, rot_speed, scale_to}` — smooth parabolic throws, floating bobbing, spinning devices, or cloud parallax.
+  - `motion: {t0, t1, dx, dy, arc_y, ease, ease_x, ease_y, bob_amp, bob_period, rot_speed, scale_to}` — gravity-arc throws (x linear, y parabolic), eased slides, floating bobbing, spinning devices, or cloud parallax.
 - **Dynamic Hue Shift (`hue_shift` / `hue_keyframes`)** on characters or props:
   - `hue_keyframes: [[0.0, 0], [4.0, 140]]` — shift outfit or glowing energy colors on cue without redrawing sprites.
 - **Water Ripple (`look.water_ripple`)**:
@@ -120,8 +148,20 @@ Zero video-generation AI required — combine static AI layers with declarative 
 - **CCTV Surveillance Filter (`look.cctv`)**:
   - `{tint_rgb: [130, 240, 175], scanline_alpha: 0.22, grain: 0.04, amount: 0.85}` — monochrome scanline security-monitor aesthetic.
 - **Anime Speedlines (`effects.speedlines`)**:
-  - `[{t0: 5.0, t1: 6.5, angle: -25, color: [255, 255, 255], density: 48, alpha: 0.65}]` — high-energy action background lines.
+  - `[{t0: 5.0, t1: 5.3, angle: -25, color: [255, 255, 255], density: 48, alpha: 0.65}]` — on the fastest beat only (≤ 0.4 s).
 - **Camera Impact Shake (`camera[].shake`)**:
-  - `{t0: 5.2, t1: 5.6, zoom: 1.15, cx: 960, cy: 540, shake: 18, shake_dur: 0.35}` — punchy decaying impact camera shake.
+  - `{t0: 5.2, t1: 5.2, zoom: 1, cx: 960, cy: 540, shake: 12, shake_dur: 0.15}` — seeded, one jump per output frame, exponential decay, on the contact frame (`shake_style: "smooth"` = old wobble).
 - **Bilingual Subtitles (`dialogue[].text2`)**:
   - Optional second line rendered cleanly underneath `text` (e.g. EN primary + ZH secondary, or TH primary + EN secondary).
+
+## Animation-Principle Motion (Disney's 12 principles, measured from KANA's BEFORE/AFTER)
+
+Read `.claude/skills/animation-principles/SKILL.md` first; all fields in `docs/project-format.md`.
+- **Slow in / out & arcs (`clips[].move`)**: `ease` (`linear` default for walk cycles; `out`, `inOut`, `inExpo`, `outExpo`, `outBackSoft` …), `ease_x` / `ease_y` per axis, `arc` px gravity parabola (x stays linear).
+- **Squash & stretch (`characters.<id>.squash`, `props[].squash`)**: `[[t, sy, ease?], ...]`, feet-anchored, area kept (sx = 1/sy). Start: crouch 0.8, take-off 1.25, land 0.72.
+- **X-sheet timing (`actions.<a>.rate`, `actions.<a>.timing`)**: own drawing rate (30 = on ones for smears/contacts) and per-drawing exposures `[3, 1, 1, 4]`.
+- **Follow-through (`props[].follow`)**: hair / tail / scarf hung on a character on a 240 Hz damped spring (`freq`, `damping: 0.2`, `swing`, `pivot`).
+- **Weight (`characters.<id>.tremble`)**: seeded 1–2 px strain tremor with the head locked (`head_y`).
+- **Smear (`smear`)**: ghosts + stretch on the fastest 1–2 frames.
+- **Ink effects (`effects.fx`, `actions.<a>.fx`)**: `puff` dust, `shock` lines, `sweat` drops, `impact` ring + 1-frame flash — at a time or fired by a drawing.
+- **Checks**: `validate` prints `anim:` hints; `audit <project>` / `audit <video> --deshake`; `python -m unittest discover -s tests`.

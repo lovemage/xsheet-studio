@@ -7,7 +7,9 @@
   render <project> [--fps 30] [--preview T ...] [--variant slot=option ...] [--vertical]   frames + MP4 into <project>/out/
   mix    <project>                         only the audio mix -> <project>/out/_mix.wav
   tts    <project> [--only ID ...] [--yes]  make voice lines with fal.ai MiniMax (needs FAL_KEY)
-  validate <project> [--json]              check project.json files, references, and timing"""
+  validate <project> [--json]              check project.json files, references, timing (+ 'anim:' principle hints)
+  audit  <video.mp4> [--crop x,y,w,h] [--deshake] [--plot png] [--json]   motion curve: constant-speed plateaus, short holds
+  audit  <project> [--times T ...] [--json]  code checks: area kept in squash, jump arcs, same render twice (hash)"""
 import argparse, json, os, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,6 +31,12 @@ def main(argv=None):
     s = sub.add_parser("mix"); s.add_argument("project")
     s = sub.add_parser("tts"); s.add_argument("project"); s.add_argument("--only", nargs="+"); s.add_argument("--yes", action="store_true")
     s = sub.add_parser("validate"); s.add_argument("project"); s.add_argument("--json", action="store_true", dest="as_json")
+    s = sub.add_parser("audit"); s.add_argument("target", help="a rendered video, or a project folder")
+    s.add_argument("--crop", default=None, help="video: x,y,w,h acting area")
+    s.add_argument("--deshake", action="store_true", help="video: remove whole-frame camera shake before measuring")
+    s.add_argument("--plot", default=None, help="video: write a motion chart PNG")
+    s.add_argument("--times", type=float, nargs="+", help="project: timestamps rendered twice for the determinism check")
+    s.add_argument("--json", action="store_true", dest="as_json")
     a = ap.parse_args(argv)
 
     if a.cmd == "serve":
@@ -70,6 +78,17 @@ def main(argv=None):
             print("OK" if res["ok"] else f"FAILED ({len(res['errors'])} errors)")
         if not res["ok"]:
             sys.exit(1)
+    elif a.cmd == "audit":
+        from . import audit as au
+        if os.path.isdir(a.target):
+            rep = au.audit_project(a.target, a.times)
+            print(json.dumps(rep, ensure_ascii=False, indent=2) if a.as_json else au.describe_project(rep))
+            if not rep["ok"]:
+                sys.exit(1)
+        else:
+            crop = tuple(int(v) for v in a.crop.split(",")) if a.crop else None
+            rep = au.audit(a.target, crop, a.plot, a.deshake)
+            print(json.dumps(rep, ensure_ascii=False, indent=2) if a.as_json else au.describe(rep))
 
 
 if __name__ == "__main__":

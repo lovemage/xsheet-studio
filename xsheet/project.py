@@ -241,4 +241,65 @@ def validate(project_dir, P=None):
         if t1 < t0:
             errors.append(f"camera[{i}] has t1 ({t1}) < t0 ({t0})")
 
+    for i, pr in enumerate(P.get("props") or []):
+        F = pr.get("follow")
+        if F and F.get("char") not in chars:
+            errors.append(f"prop '{pr.get('id', i)}' follow.char references unknown character '{F.get('char')}'")
+
+    warnings += animation_lint(P)
     return {"ok": len(errors) == 0, "errors": errors, "warnings": warnings}
+
+
+def animation_lint(P):
+    """Warnings (never errors) from docs/animation-principles.md: things that make motion read as stiff,
+    floaty or noisy.  Each message starts with 'anim:'."""
+    from . import motion as M
+    out = []
+    chars = P.get("characters") or {}
+
+    def ease_ok(name, ctx):
+        if name and not M.known_ease(name):
+            out.append(f"anim: {ctx} uses unknown ease '{name}' (falls back to linear); use one of {', '.join(M.EASES)}")
+
+    for i, c in enumerate(P.get("clips") or []):
+        mv = c.get("move")
+        if not mv:
+            continue
+        ease_ok(mv.get("ease"), f"clip[{i}].move")
+        for k in ("ease_x", "ease_y"):
+            ease_ok(mv.get(k), f"clip[{i}].move.{k}")
+        A = ((chars.get(c.get("char")) or {}).get("actions") or {}).get(c.get("action")) or {}
+        cycle = A.get("loop", True) and len(A.get("frames") or []) > 1
+        still = list(mv.get("from", [0, 0])) == list(mv.get("to", [0, 0])) and not mv.get("arc")
+        eased = any(M.ease_name(mv.get(k)) != "linear" for k in ("ease", "ease_x", "ease_y")) or mv.get("arc")
+        if not eased and not cycle and not still:
+            out.append(f"anim: clip[{i}] slides at constant speed ({c.get('action')} is not a walk/run cycle) — "
+                       f"add move.ease (\"inOut\", \"out\", \"outBack\"); linear only suits looping walk cycles")
+    for i, pr in enumerate(P.get("props") or []):
+        mot = pr.get("motion") or {}
+        if mot:
+            ease_ok(mot.get("ease"), f"prop '{pr.get('id', i)}'.motion")
+            if (mot.get("dx") or mot.get("dy") or mot.get("scale_to") is not None) and not mot.get("arc_y") \
+                    and M.ease_name(mot.get("ease")) == "linear" and not mot.get("bob_amp"):
+                out.append(f"anim: prop '{pr.get('id', i)}' moves at constant speed in a straight line — add motion.ease or arc_y")
+    for kind, objs in (("character", chars.items()), ("prop", ((pr.get("id", i), pr) for i, pr in enumerate(P.get("props") or [])))):
+        for oid, O in objs:
+            for k in O.get("squash") or []:
+                if len(k) > 2:
+                    ease_ok(k[2], f"{kind} '{oid}' squash key")
+                if not 0.5 <= float(k[1]) <= 1.6:
+                    out.append(f"anim: {kind} '{oid}' squash {k[1]} at {k[0]}s is extreme (start from 0.72 landing / 1.25 take-off)")
+            for sm in O.get("smear") or []:
+                d = float(sm.get("t1", sm.get("t0", 0) + 0.05)) - float(sm.get("t0", 0))
+                if d > 0.1:
+                    out.append(f"anim: {kind} '{oid}' smear lasts {d:.2f}s — keep it to the fastest 1–2 frames (≤ 0.08 s)")
+    for i, k in enumerate(P.get("camera") or []):
+        if float(k.get("shake", 0)) > 0:
+            d = float(k.get("shake_dur", M.SHAKE_DUR))
+            if d > 0.3:
+                out.append(f"anim: camera[{i}] shake lasts {d:.2f}s — impact shake should be 0.1–0.25 s or it reads as wobble")
+    for i, s in enumerate((P.get("effects") or {}).get("speedlines") or []):
+        d = float(s.get("t1", 0)) - float(s.get("t0", 0))
+        if d > 0.6:
+            out.append(f"anim: speedlines[{i}] stay on for {d:.2f}s — use them on the fastest beat only (0.1–0.4 s)")
+    return out
