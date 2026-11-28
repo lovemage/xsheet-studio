@@ -66,6 +66,18 @@ xsheet-studio 只提供骨架，**素材、角色、背景、風格都是你的*
 - **日漫速度線與撞擊震動**：`effects.speedlines` 動作集中線＋`camera[].shake` 撞擊衰減震動。
 - **雙語字幕**：`dialogue[].text2` 原生支援主副兩行雙語字幕（例如英主中副、泰主英副）。
 
+### 12. 內建迪士尼 12 動畫原則（不再是「只排姿勢＋線性補間」）
+依 KANA「AI × 迪士尼 12 原則」對照影片逐格量測後實作，見 [docs/animation-principles.md](docs/animation-principles.md)：
+- **慢入慢出與弧線**：`move.ease`／`ease_x`／`ease_y`、`move.arc`（跳躍 X 等速、Y 走重力拋物線，自帶滯空感）。
+- **擠壓與拉伸**：`squash` 關鍵格，以腳底為錨點、面積守恆（`sx = 1/sy`）。
+- **攝影表時間**：動作可設 `rate`（30＝一拍一，給拖影／接觸格）與逐張 `timing: [3, 1, 1, 4]`。
+- **跟隨動作**：`props[].follow` 把頭髮、尾巴、圍巾掛在角色上，240 Hz 彈簧，停下後再晃 2–3 次。
+- **重量與發力**：`tremble` 身體 1–2 px 微震、頭部鎖定不動。
+- **拖影、衝擊震動、墨線漫符**：`smear`（最快 1–2 格）、衝擊式 `camera[].shake`、`effects.fx`（揚塵／驚嚇線／汗滴／衝擊環）。
+- **自動驗收**：`validate` 的 `anim:` 提醒、`audit` 專案檢查（面積、弧線、可重現）與影片動作曲線（抓出線性等速平台）。
+- **示範**：`examples/principles-demo`，加上 `--variant style=before` 就能輸出同一場戲的線性 BEFORE 版做對照。
+- Agent 會自動載入 `.claude/skills/animation-principles/SKILL.md` 的動畫流程。
+
 > 適合：對話劇、短劇、系列梗圖短片、教學角色、Vtuber 風格短片、廣告短片、雙語互動動畫。
 > 不適合單獨完成的：大幅度 3D 轉鏡或超複雜連續格鬥。這些鏡頭可以用影片模型做，之後再接進來混合剪輯。
 
@@ -154,7 +166,10 @@ python -m xsheet render my-scene --variant weather=night   # 套用模板後輸�
 python -m xsheet render my-scene --vertical            # 9:16 直式，鏡頭自動跟著說話的人
 python -m xsheet build  my-scene --layout --blinks  # 重新量台詞長度與嘴型、依序排好、產生眨眼
 python -m xsheet tts    my-scene --yes              # （選用）用 fal.ai MiniMax 生成台詞語音，需要 FAL_KEY
-python -m xsheet validate my-scene --json           # 檢查缺檔、參考與時間範圍（供自動化／Agent 自檢）
+python -m xsheet validate my-scene --json           # 檢查缺檔、參考與時間範圍（含 anim: 動畫原則提醒）
+python -m xsheet audit my-scene                     # 擠壓面積守恆、跳躍弧線、同一格重渲是否一致
+python -m xsheet audit my-scene/out/my-scene_30fps.mp4 --deshake --plot audit.png   # 動作曲線：抓出線性等速與太短的停頓
+python -m unittest discover -s tests                # 動畫原則與編輯器預覽一致性的自動測試
 ```
 
 ### AI Agent 自動化操作

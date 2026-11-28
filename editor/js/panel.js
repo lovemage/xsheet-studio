@@ -6,8 +6,15 @@ import { items, setExplode, stageSize } from "./stage.js";
 import { charColor } from "./timeline.js";
 import { forgetAudio, preload, audioMissing, loadAudioFor } from "./audio.js";
 import * as T from "./timing.js";
+import { EASES } from "./motion.js";
 
 let TAB = "scene", SYNC = [];
+const EASE_OPTS = () => Object.keys(EASES).map((k) => [k, {
+  linear: tr("linear 等速（走路循環）", "linear (walk cycles)"), out: tr("out 快出慢停（滑進定位）", "out (arrive & settle)"),
+  in: tr("in 慢起快走（離開）", "in (leave)"), inOut: tr("inOut 慢入慢出", "inOut (slow in & out)"),
+  inExpo: tr("inExpo 蓄力後衝出", "inExpo (zip away)"), outExpo: tr("outExpo 衝進急煞", "outExpo (dash in, brake)"),
+  outBack: tr("outBack 超出再回（約 10%）", "outBack (overshoot ~10%)"), outBackSoft: tr("outBackSoft 輕回彈（約 6%）", "outBackSoft (overshoot ~6%)"),
+}[k] || k]);
 const TABS = () => [["scene", tr("場景", "Scene")], ["inspect", tr("物件", "Inspector")], ["look", tr("光線", "Light")], ["camera", tr("鏡頭", "Camera")]];
 
 export function showTab(id) { if (!["scene", "inspect", "look", "camera"].includes(id)) id = "scene"; TAB = id; buildPanel(); }
@@ -309,7 +316,8 @@ function inspectClip(b, P, i) {
   field(s, tr("結束（秒）", "End (s)"), () => c.t1, (v) => (c.t1 = clamp(v ?? 0, c.t0 + 0.01, P.duration)), "number", { step: 1 / P.fps });
   if (c.action !== undefined) {
     check(s, tr("左右翻轉", "Mirror"), () => c.flip, (v) => (c.flip = v));
-    check(s, tr("移動（從某處滑到定位）", "Move (slide into place)"), () => !!c.move, (v) => (c.move = v ? { from: [-400, 0], to: [0, 0] } : undefined), true);
+    const A0 = C.actions[c.action] || {}, cyc = A0.loop !== false && (A0.frames || []).length > 1;
+    check(s, tr("移動（從某處滑到定位）", "Move (slide into place)"), () => !!c.move, (v) => (c.move = v ? { from: [-400, 0], to: [0, 0], ...(cyc ? {} : { ease: "out" }) } : undefined), true);
     if (c.move) {
       note(s, tr("相對角色定位的位移：開始時在 from，結束時到 to。", "Offset from the character's position: at 'from' when the clip starts, at 'to' when it ends."));
       const [W, H] = stageSize();
@@ -317,6 +325,10 @@ function inspectClip(b, P, i) {
       slider(s, "from Y", () => c.move.from[1], (x) => (c.move.from[1] = x), -H, H, 1);
       slider(s, "to X", () => (c.move.to || [0, 0])[0], (x) => ((c.move.to ||= [0, 0])[0] = x), -W * 1.5, W * 1.5, 1);
       slider(s, "to Y", () => (c.move.to || [0, 0])[1], (x) => ((c.move.to ||= [0, 0])[1] = x), -H, H, 1);
+      choose(s, tr("緩動（慢入慢出）", "Ease (slow in / out)"), EASE_OPTS(), () => c.move.ease || "linear", (v) => (c.move.ease = v === "linear" ? undefined : v));
+      slider(s, tr("弧線高度（跳躍）", "Arc height (jump)"), () => c.move.arc || 0, (x) => (c.move.arc = x || undefined), 0, 600, 1, (x) => x + "px");
+      note(s, tr("走路循環維持 linear（腳才不會滑）。跳躍：弧線 > 0，水平自動走等速、垂直走重力拋物線。其他位移都要有緩動。",
+        "Keep walk cycles linear (no foot sliding). Jumps: arc > 0 — x stays even, y follows gravity. Everything else needs an ease."));
     }
   }
   btns(s, button(tr("刪除片段", "Delete clip"), () => { pushUndo(); P.clips.splice(i, 1); select(null); changed({ structure: true }); }, ".danger"));

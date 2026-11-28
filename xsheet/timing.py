@@ -7,6 +7,8 @@ Two clocks:
   td  drawing clock = floor(t * fps) / fps  -> which cel is shown       (cels change on the 12 fps grid)"""
 import math
 
+from . import motion as M
+
 
 def clamp(v, a, b):
     return a if v < a else b if v > b else v
@@ -47,9 +49,15 @@ def active_clip(P, cid, td, kind):
 
 
 def action_frame(P, A, lt):
-    n = len(A["frames"])
-    k = int(lt * P["fps"] / A.get("hold", 1) + 1e-6)
-    return (k % n if A.get("loop", True) else min(k, n - 1)), k
+    """-> (drawing index, tick).  Uniform `hold` by default; an action may also carry its own `rate`
+    (e.g. 30 = on ones for a smear / contact / take) and per-drawing `timing` exposures (see motion.exposure)."""
+    return M.exposure(A, lt, P["fps"])
+
+
+def action_time(clip, A, t, td):
+    """Seconds into the clip on the action's own clock: the drawing clock (on twos) unless the action sets
+    `rate`, in which case the real clock is used so it can change drawings on every output frame."""
+    return (t if A.get("rate") else td) - clip["t0"]
 
 
 def char_state(P, cid, t, td):
@@ -61,20 +69,15 @@ def char_state(P, cid, t, td):
     clip = active_clip(P, cid, td, "action")
     if clip and clip["action"] in C["actions"] and C["actions"][clip["action"]].get("frames"):
         A = C["actions"][clip["action"]]
-        lt = td - clip["t0"]
+        lt = action_time(clip, A, t, td)
         k, _ = action_frame(P, A, lt)
-        off = (0.0, 0.0)
-        mv = clip.get("move")
-        if mv:
-            p = clamp((t - clip["t0"]) / max(1e-6, clip["t1"] - clip["t0"]), 0, 1)
-            a, b = mv.get("from", [0, 0]), mv.get("to", [0, 0])
-            off = (a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p)
+        off = move_offset(clip, t)
         bob = 0
         if A.get("bob"):
             bob = round(abs(math.sin(math.pi * lt * P["fps"] / (A.get("hold", 1) * 2))) * A["bob"])
         return {"cel": A["frames"][k], "align": A.get("align", "topleft"), "off": off,
                 "flip": bool(clip.get("flip", A.get("flip", False))), "bob": bob,
-                "breath": A.get("breath", True), "action": clip["action"], "frame": k}
+                "breath": A.get("breath", True), "action": clip["action"], "frame": k, "sy": squash(C, t)}
     faces = C.get("faces") or {}
     if not faces.get("default"):
         return None                                   # no face set: only visible while a clip plays
@@ -84,7 +87,26 @@ def char_state(P, cid, t, td):
     m = face_key(P, cid, td)
     cel = fs.get(m) or fs.get("closed") or faces["default"].get(m) or faces["default"].get("closed")
     return {"cel": cel, "align": "topleft", "off": (0.0, 0.0), "flip": False, "bob": 0, "breath": True,
-            "action": None, "face": fc["face"] if fc else "default", "frame": 0}
+            "action": None, "face": fc["face"] if fc else "default", "frame": 0, "sy": squash(C, t)}
+
+
+def move_offset(clip, t):
+    """`move` slides the character from `from` to `to` over the clip.  Optional:
+      ease:   "linear" (default — right for walk cycles, the feet stay planted) | "inOut" | "out" | "outBack" ...
+      ease_x / ease_y: a different ease per axis (a jump: x "linear", the arc does the vertical)
+      arc:    px the path rises at mid-clip, a parabola in time (rise slows, fall speeds up: hang time)."""
+    mv = clip.get("move")
+    if not mv:
+        return (0.0, 0.0)
+    p = clamp((t - clip["t0"]) / max(1e-6, clip["t1"] - clip["t0"]), 0, 1)
+    return M.path(mv.get("from", [0, 0]), mv.get("to", [0, 0]), p, mv.get("ease"), mv.get("ease_x"),
+                  mv.get("ease_y"), mv.get("arc", 0.0))
+
+
+def squash(C, t):
+    """Character squash & stretch: "squash": [[t, sy], [t, sy, ease], ...]  (sy < 1 squashed, > 1 stretched;
+    the width follows as 1 / sy).  1.0 when there is no track."""
+    return M.keys(C.get("squash"), t, 1.0)
 
 
 def breath(C, t):
@@ -134,18 +156,32 @@ def sfx_events(P):
         C = P["characters"].get(c["char"]); A = C and C["actions"].get(c["action"])
         if not A or not A.get("sfx") or not A.get("frames"):
             continue
-        S = A["sfx"]; n = len(A["frames"]); hold = A.get("hold", 1); every = max(1, S.get("every", 1))
-        j = 0
-        while True:
-            tj = c["t0"] + j * hold / P["fps"]
-            if tj >= c["t1"] - 1e-6 or (not A.get("loop", True) and j >= n):
-                break
-            if (j % n) in S.get("frames", [0]) and (j // n) % every == 0:
+        S = A["sfx"]; every = max(1, S.get("every", 1))
+        for dt, idx, cyc in M.drawing_starts(A, P["fps"], c["t1"] - c["t0"]):
+            if idx in S.get("frames", [0]) and cyc % every == 0:
                 jit = S.get("jitter_db", 0) * (r() - 1.0)
                 rate = 1 + S.get("pitch", 0) * (r() * 2 - 1)
-                out.append((tj, c["char"], S["src"], S.get("gain_db", 0) + jit, rate))
-            j += 1
+                out.append((c["t0"] + dt, c["char"], S["src"], S.get("gain_db", 0) + jit, rate))
     return sorted(out, key=lambda e: e[0])
+
+
+def fx_events(P):
+    """2D ink-line effects: explicit project["effects"]["fx"] events plus the ones an action fires on its
+    drawings — action "fx": [{frames: [i], type: "puff" | "shock" | "sweat" | "impact", dx, dy, scale}] with
+    dx/dy relative to the character's top-left.  -> [dict(t, type, char?, dx, dy, x?, y?, scale, ...)]"""
+    out = [dict(e) for e in (P.get("effects") or {}).get("fx") or []]
+    for c in P["clips"]:
+        if "action" not in c:
+            continue
+        C = P["characters"].get(c["char"]); A = C and C["actions"].get(c["action"])
+        if not A or not A.get("fx") or not A.get("frames"):
+            continue
+        for dt, idx, _ in M.drawing_starts(A, P["fps"], c["t1"] - c["t0"]):
+            for F in A["fx"]:
+                if idx in F.get("frames", [0]):
+                    e = {k: v for k, v in F.items() if k != "frames"}
+                    e.update(t=c["t0"] + dt, char=c["char"]); out.append(e)
+    return sorted(out, key=lambda e: e.get("t", 0))
 
 
 # ------------------------------------------------------------------ vertical 9:16: camera follows the speaker

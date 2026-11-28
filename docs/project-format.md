@@ -66,13 +66,26 @@ All coordinates are in output pixels (default 1920×1080). Times are in seconds.
       "breath": false,
       "bob": 0,                   // px of step bounce
       "flip": false,
-      "sfx": { "src": "assets/sfx/step.wav", "frames": [0, 4], "every": 1, "gain_db": -20, "jitter_db": 3, "pitch": 0.05 }
+      "sfx": { "src": "assets/sfx/step.wav", "frames": [0, 4], "every": 1, "gain_db": -20, "jitter_db": 3, "pitch": 0.05 },
+      "rate": 30,                 // optional: this action's own drawing rate (30 = on ones for smears / contacts / takes)
+      "timing": [3, 1, 1, 4],     // optional: exposure per drawing in ticks of `rate`, like an x-sheet column
+      "fx": [{ "frames": [0], "type": "puff", "dx": 150, "dy": 300 }]   // optional: ink effect fired when a drawing comes up
     }
-  }
+  },
+  // animation principles (see docs/animation-principles.md) — all optional
+  "squash": [[1.2, 0.8], [1.29, 1.25, "out"], [1.5, 1.0], [1.76, 0.72, "in"], [1.98, 1.0]],  // [t, sy, ease?]; sx = 1/sy
+  "squash_anchor": "bottom",      // "bottom" (feet, default) | "center"
+  "squash_area": true,            // false = only the height changes
+  "tremble": [{ "t0": 5.1, "t1": 5.9, "amp": 2, "head_y": 0.42, "head_lock": true, "seed": 3 }],  // strain tremor, head kept still
+  "smear":   [{ "t0": 6.31, "t1": 6.345, "ghosts": 4, "stretch": 0.8, "alpha": 0.5, "dx": null, "dy": null }]  // fastest 1–2 frames
 }
 ```
 
 A character with no `faces.default` is only drawn while one of its action clips plays (e.g. an animal that walks through).
+
+`squash` is evaluated on the real clock (every output frame), not the 12 fps drawing clock. `smear` direction and length
+come from the movement itself unless `dx`/`dy` are given. The editor previews `squash`, `move.ease` and `move.arc`;
+`tremble`, `smear`, `follow` springs, `fx` and impact shake are drawn by the renderer — check them with `render --preview`.
 
 ### Clips (the timesheet)
 
@@ -82,7 +95,15 @@ A character with no `faces.default` is only drawn while one of its action clips 
 ```
 
 - Clips are half-open `[t0, t1)`. If several overlap, the last one in the list wins.
-- `move` slides the character linearly from `from` to `to` (offsets from its x/y) over the clip.
+- `move` slides the character from `from` to `to` (offsets from its x/y) over the clip. Optional keys:
+  - `ease`: `linear` (default; right for walk/run cycles), `in`, `out`, `inOut`, `inQuad`, `outQuad`, `inExpo`, `outExpo`,
+    `sine`, `outBack` (~10 % overshoot), `outBackSoft` (~6 %), `inBack`, `outElastic`.
+  - `ease_x`, `ease_y`: a different ease per axis.
+  - `arc`: px the path rises at mid-clip on a gravity parabola. With an arc and no `ease_x`, x stays linear.
+  ```jsonc
+  { "char": "mochi", "action": "jump", "t0": 1.25, "t1": 1.75, "move": { "from": [0, 0], "to": [370, -100], "arc": 200 } }
+  { "char": "mochi", "action": "dash", "t0": 6.15, "t1": 6.35, "move": { "from": [730, -180], "to": [1750, -180], "ease": "inExpo" } }
+  ```
 - A `face` clip swaps the face set while the character talks or blinks as usual.
 
 ### Dialogue
@@ -105,6 +126,55 @@ A character with no `faces.default` is only drawn while one of its action clips 
 
 { "id": "counter", "poly": [[914, 645], [1920, 645], [1920, 972], [914, 972]], "z": 20 }   // cut from the background
 ```
+
+Animated props (all optional, see docs/animation-principles.md):
+
+```jsonc
+{ "id": "acorn", "src": "assets/props/acorn.png", "x": 600, "y": 700, "scale": 0.5, "t_in": 3.0, "t_out": 4.2,
+  "motion": { "t0": 3.0, "t1": 4.2, "dx": 500, "dy": -300, "arc_y": 260,   // gravity arc; x linear unless ease_x
+              "ease": "out", "ease_x": null, "ease_y": null,
+              "bob_amp": 0, "bob_period": 2.2, "scale_to": null, "rot_speed": 360 },
+  "squash": [[4.1, 1.0], [4.15, 0.7, "in"], [4.3, 1.0]], "squash_anchor": "bottom",
+  "smear": [{ "t0": 3.0, "t1": 3.04 }] }
+
+// follow-through: a part hung on a character that lags and swings 2–3 times before it settles (240 Hz spring)
+{ "id": "scarf", "src": "assets/props/scarf.png", "scale": 1.0, "z": 55, "flip": true,
+  "follow": { "char": "mochi", "dx": 72, "dy": 200,          // attach point, px from the character's top-left (base drawing)
+              "pivot": [14, 30],                              // rotation point in source-image px (default: centre)
+              "freq": 2.6, "damping": 0.2,                    // Hz, damping ratio
+              "swing": 0.45, "swing_y": 0.35, "max_deg": 40,  // degrees per px of sideways / vertical lag
+              "lag": 0.0, "hysteresis": null } }              // lag: 0–1 also shift by the lag; hysteresis: 0.75 for pixel art
+```
+
+### Camera shake
+
+`camera[]` keys may carry an impact shake: `{ "t0": 3.41, "t1": 3.41, "zoom": 1, "cx": 960, "cy": 540, "shake": 10,
+"shake_dur": 0.15, "shake_style": "impact", "seed": 3 }`. `impact` (default) jumps to a new seeded direction every output
+frame and decays exponentially (whole pixels); `smooth` is the older continuous wobble. Keep it to 0.1–0.25 s, on the
+contact frame.
+
+### Effects
+
+```jsonc
+"effects": {
+  "speedlines": [{ "t0": 6.18, "t1": 6.4, "angle": 0, "density": 36, "alpha": 0.55, "color": [255, 255, 255] }],
+  "fx": [                                                     // 2D ink-line comic effects, drawn in code
+    { "t": 1.25, "type": "puff",   "char": "mochi", "dx": 150, "dy": 300, "side": "both", "scale": 0.9 },
+    { "t": 4.42, "type": "shock",  "char": "mochi", "dx": 150, "dy": 150, "lines": 8, "scale": 1.3 },
+    { "t": 4.44, "type": "sweat",  "char": "mochi", "dx": 215, "dy": 110, "drops": 2, "dir": 1 },
+    { "t": 3.41, "type": "impact", "x": 1130, "y": 640, "scale": 0.8, "life": 0.22 }
+  ]
+}
+```
+
+`char` + `dx`/`dy` places the effect relative to the character at the moment it fires; `x`/`y` are screen pixels.
+
+### Checks
+
+- `python -m xsheet validate <project>` also prints `anim:` warnings: linear slides on non-cycle actions, unknown eases,
+  extreme squash, smears longer than 0.1 s, shakes longer than 0.3 s, speedlines longer than 0.6 s.
+- `python -m xsheet audit <project>`: squash keeps the area, jump arcs rise–peak–fall with gravity, re-render is byte-identical.
+- `python -m xsheet audit <video.mp4> [--deshake] [--crop x,y,w,h] [--plot png]`: constant-speed plateaus, too-short holds, frozen holds.
 
 ### Look
 

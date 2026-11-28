@@ -2,6 +2,7 @@
 //   t  = real clock (camera, flag, light, `move` slides, breathing)
 //   td = drawing clock floor(t*fps)/fps (which cel is shown: cels change on the 12 fps grid)
 import { clamp, pyround, mulberry32 } from "./util.js";
+import * as M from "./motion.js";
 
 export const drawClock = (P, t) => Math.floor(t * P.fps + 1e-6) / P.fps;
 
@@ -22,31 +23,32 @@ export function activeClip(P, cid, td, kind) {
   for (const c of P.clips) if (c.char === cid && c[kind] !== undefined && c.t0 <= td && td < c.t1) hit = c;
   return hit;
 }
-export function actionFrame(P, A, lt) {
-  const n = A.frames.length, k = Math.floor(lt * P.fps / (A.hold || 1) + 1e-6);
-  return A.loop === false ? Math.min(k, n - 1) : ((k % n) + n) % n;
+export const actionFrame = (P, A, lt) => M.exposure(A, lt, P.fps)[0];
+/* an action with its own `rate` runs on the real clock (can change drawings every output frame) */
+export const actionTime = (clip, A, t, td) => (A.rate ? t : td) - clip.t0;
+export function moveOffset(clip, t) {
+  const mv = clip.move; if (!mv) return [0, 0];
+  const p = clamp((t - clip.t0) / Math.max(1e-6, clip.t1 - clip.t0), 0, 1);
+  return M.path(mv.from || [0, 0], mv.to || [0, 0], p, mv.ease, mv.ease_x, mv.ease_y, mv.arc || 0);
 }
+export const squash = (C, t) => M.keys(C.squash, t, 1);
 export function charState(P, cid, t, td) {
   const C = P.characters[cid], show = C.show;
   if (show && (td < show[0] || (show[1] != null && td >= show[1]))) return null;
   const clip = activeClip(P, cid, td, "action");
   const A = clip && C.actions[clip.action];
   if (A && A.frames && A.frames.length) {
-    const lt = td - clip.t0, k = actionFrame(P, A, lt);
-    let off = [0, 0];
-    if (clip.move) {
-      const p = clamp((t - clip.t0) / Math.max(1e-6, clip.t1 - clip.t0), 0, 1), a = clip.move.from || [0, 0], b = clip.move.to || [0, 0];
-      off = [a[0] + (b[0] - a[0]) * p, a[1] + (b[1] - a[1]) * p];
-    }
+    const lt = actionTime(clip, A, t, td), k = actionFrame(P, A, lt);
+    const off = moveOffset(clip, t);
     const bob = A.bob ? pyround(Math.abs(Math.sin(Math.PI * lt * P.fps / ((A.hold || 1) * 2))) * A.bob) : 0;
     return { cel: A.frames[k], align: A.align || "topleft", off, flip: !!(clip.flip ?? A.flip), bob,
-             breath: A.breath !== false, action: clip.action, frame: k, clip };
+             breath: A.breath !== false, action: clip.action, frame: k, clip, sy: squash(C, t) };
   }
   const faces = C.faces || {};
   if (!faces.default || !Object.keys(faces.default).length) return null;
   const fc = activeClip(P, cid, td, "face"), fs = (fc && faces[fc.face]) || faces.default, m = faceKey(P, cid, td);
   const cel = fs[m] || fs.closed || faces.default[m] || faces.default.closed;
-  return { cel, align: "topleft", off: [0, 0], flip: false, bob: 0, breath: true, action: null, face: fc ? fc.face : "default", mouth: m, frame: 0, clip: fc };
+  return { cel, align: "topleft", off: [0, 0], flip: false, bob: 0, breath: true, action: null, face: fc ? fc.face : "default", mouth: m, frame: 0, clip: fc, sy: squash(C, t) };
 }
 export function breath(C, t) {
   const b = C.breath; if (!b || !b.amp) return 0;
@@ -73,13 +75,11 @@ export function sfxEvents(P) {
     if (c.action === undefined) continue;
     const C = P.characters[c.char], A = C && C.actions[c.action];
     if (!A || !A.sfx || !A.frames || !A.frames.length) continue;
-    const Sx = A.sfx, n = A.frames.length, hold = A.hold || 1, every = Math.max(1, Sx.every || 1);
-    for (let j = 0; ; j++) {
-      const tj = c.t0 + j * hold / P.fps;
-      if (tj >= c.t1 - 1e-6 || (A.loop === false && j >= n)) break;
-      if ((Sx.frames || [0]).includes(j % n) && Math.floor(j / n) % every === 0) {
+    const Sx = A.sfx, every = Math.max(1, Sx.every || 1);
+    for (const [dt, idx, cyc] of M.drawingStarts(A, P.fps, c.t1 - c.t0)) {
+      if ((Sx.frames || [0]).includes(idx) && cyc % every === 0) {
         const jit = (Sx.jitter_db || 0) * (r() - 1), rate = 1 + (Sx.pitch || 0) * (r() * 2 - 1);
-        out.push([tj, c.char, Sx.src, (Sx.gain_db || 0) + jit, rate]);
+        out.push([c.t0 + dt, c.char, Sx.src, (Sx.gain_db || 0) + jit, rate]);
       }
     }
   }
