@@ -144,6 +144,10 @@ Keshin2D-style motion for one flat drawing per state (no part rig). Export rende
                   "tilt_deg": 2.0, "turn_px": 3.0, "nod_px": 2.0, "period": 5.2, "talk_gain": 0.65, "accent_deg": 1.1},
          "hair": {"mask": "auto", "rule": {"b_minus_r": 6, "min_luma": 110}, "root_y": 250, "tip_y": 760,
                   "amp": 4.0, "freq": 1.25, "damping": 0.27, "lag": 0.16, "follow_tip": 0.35, "wind_px": 1.5},
+         "parts": [{"name": "ribbon_l", "box": [372, 128, 452, 272], "follow": "head", "root_y": 150, "tip_y": 272,
+                    "amp": 3.0, "lag": 0.08, "spring": "left", "rgb": {"r": [140, 255], "g": [0, 110], "b": [0, 120]}},
+                   {"name": "scarf", "box": [536, 318, 622, 700], "follow": "body", "root_y": 320, "tip_y": 690,
+                    "amp": 2.5, "lag": 0.2, "spring": "right"}],
          "mouth": {"tau_open": 0.035, "tau_close": 0.055}, "blink": {"close": 0.06, "open": 0.10}}
 ```
 - Coordinates are drawing px of the full-size cels. Without `head.pivot` / `chin` / `x0` / `x1` they are guessed
@@ -157,6 +161,9 @@ Keshin2D-style motion for one flat drawing per state (no part rig). Export rende
   `min_luma`); give a PNG for other colours. Roots follow the head, tips keep `follow_tip` of it plus the spring
   swing (`amp` x spring, rows delayed by up to `lag` s towards `tip_y`). Springs are simulated once over the project
   at 240 Hz, so any frame renders the same in any order.
+- **Parts** (ribbons, a scarf end, tassels): the pixels of `rgb` inside `box` (or a `mask` PNG) swing on the hair's
+  left / right spring (`spring`: left / right / auto), tips more than roots. `follow: "head"` also carries them with
+  the head (hair ornaments); `"body"` keeps the roots still (a scarf hanging from the neck).
 
 ### Lip-sync v2
 `"lipsync": {"engine": "v2"}` — hysteresis thresholds, pauses snap closed, every mouth held ≥ 2 drawings,

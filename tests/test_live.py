@@ -125,6 +125,20 @@ class LiveTest(unittest.TestCase):
         a = np.asarray(im).astype(int); b = np.asarray(lv.warp(im, "closed", 2.0)).astype(int)
         self.assertGreater(np.abs(a[220:, 40:60] - b[220:, 40:60]).sum(), 0)  # hair tips (outside the body) moved
 
+    def test_parts_swing_with_the_hair_springs(self):
+        P = self.project({"head": {"pivot": [100, 140], "chin": 130, "x0": 60, "x1": 140, "tilt_deg": 0, "turn_px": 0,
+                                   "nod_px": 0, "accent_deg": 0},
+                          "parts": [{"name": "scarf", "box": [60, 150, 140, 290], "rgb": {"r": [200, 255], "g": [180, 255], "b": [150, 230]},
+                                     "follow": "body", "root_y": 150, "tip_y": 290, "amp": 6.0, "min_area": 50}]})
+        lv = LV.Live(FakeR(self.d, P), "a")
+        im = lv.R.cel("a", "closed")[0]
+        self.assertGreater(lv.part_mask(0, "closed", im).sum(), 100)
+        diffs = [np.abs(np.asarray(im).astype(int) - np.asarray(lv.warp(im, "closed", t)).astype(int))[250:, 55:145].sum()
+                 for t in (0.7, 1.3, 2.1)]
+        self.assertGreater(max(diffs), 0)                                     # the body-coloured part moved
+        a = np.asarray(im).astype(int); b = np.asarray(lv.warp(im, "closed", 1.3)).astype(int)
+        self.assertEqual(np.abs(a[:20] - b[:20]).max(), 0)                   # nothing else (no head motion)
+
 
 if __name__ == "__main__":
     unittest.main()

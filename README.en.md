@@ -85,6 +85,7 @@ Borrows the "don't swap the picture, change the shape" idea of [Keshin2D](https:
 - **Blinks**: the open eye is squashed down onto the lower lid frame by frame before the closed drawing appears — no ghosting.
 - **Head**: only the head moves (the body stays). Tilt / turn grow while talking; speech accents give a 2 px head-only nod.
 - **Hair**: found by hair colour (or a mask PNG); roots follow the head, two springs (damping 0.27) swing the tips a beat later.
+- **Ribbons, scarf ends, tassels**: `parts` (a colour + a box) swing on the hair springs (ornaments ride with the head, a scarf keeps its root).
 - Add `"live": {}` to a character; options in [docs/vlog-mode.md](docs/vlog-mode.md#live-motion).
 
 > Great for dialogue sketches, short comedy series, explainer characters, VTuber-style shorts, ads, and bilingual interactive episodes.
