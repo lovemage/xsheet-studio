@@ -172,7 +172,7 @@ Read `.claude/skills/animation-principles/SKILL.md` first; all fields in `docs/p
 Full guide: `docs/vlog-mode.md`. Extras: `pip install -r requirements-vlog.txt`.
 - `background: {type: "video", src, in, rate, audio_gain_db}` — a phone/gimbal clip as the plate.
 - `python -m xsheet track <p>` — per-frame camera move; layers follow with `track_bind: true | 0..1 | "shake"`.
-- `python -m xsheet mask <p> --mode sky|dark|poly|rembg` — plate cut-outs drawn back over text (z 35) or the character (z 70).
+- `python -m xsheet mask <p> --mode sky|dark|poly|rembg|magenta` — plate cut-outs drawn back over text (z 35) or the character (z 70).
 - `texts[]` — titles with `reflection` (water) or 4-point `perspective` (ground), `vertical`, `anim`.
 - `relight` — auto plate colour/exposure, light wrap, rim light, dapple, grain; character `shadow` (contact + cast).
 - `lipsync: {engine: "v2"}`, character `blink_auto`, `nod` — for long narration hosts.
