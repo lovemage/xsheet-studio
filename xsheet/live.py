@@ -22,7 +22,15 @@ Character config (drawing px of the full-size cels; every key is optional):
                       "accent_deg": 1.1},
              "hair": {"mask": "auto" | "assets/…/hair.png", "rule": {"b_minus_r": 6, "min_luma": 110},
                       "root_y": 250, "tip_y": 840, "amp": 4.0, "freq": 1.25, "damping": 0.27, "lag": 0.16,
-                      "follow_tip": 0.35, "wind_px": 1.5}}
+                      "follow_tip": 0.35, "wind_px": 1.5},
+             "parts": [{"name": "ribbons", "box": [380, 130, 640, 280], "rgb": {"r": [140, 255], "g": [0, 110], "b": [0, 120]},
+                        "follow": "head", "root_y": 150, "tip_y": 275, "amp": 3.0, "lag": 0.08},
+                       {"name": "scarf", "box": [538, 320, 620, 690], "rgb": {...}, "follow": "body",
+                        "root_y": 320, "tip_y": 690, "amp": 2.5, "lag": 0.2}]}
+
+  * parts          ribbons, a scarf end, tassels: pixels of a colour inside a box swing on the same left / right
+                   springs as the hair (tips more than roots, rows delayed by lag); "follow": "head" also carries
+                   them with the head (hair ornaments), "body" leaves the roots where they are (a scarf)
 """
 import math
 
@@ -57,6 +65,10 @@ DEFAULT = {
 }
 HAIR_DEFAULT = {"mask": "auto", "rule": {"b_minus_r": 6, "min_luma": 110}, "root_y": None, "tip_y": None, "amp": 4.0,
                 "freq": 1.25, "damping": 0.27, "lag": 0.16, "follow_tip": 0.35, "wind_px": 1.5, "min_area": 4000}
+
+
+PART_DEFAULT = {"name": "part", "box": None, "rgb": {"r": [140, 255], "g": [0, 110], "b": [0, 120]}, "mask": None,
+                "follow": "head", "root_y": None, "tip_y": None, "amp": 3.0, "lag": 0.1, "spring": "auto", "min_area": 150}
 
 
 def enabled(C):
@@ -133,6 +145,7 @@ class Live:
         self.L = _merge(DEFAULT, self.C.get("live") or {})
         if self.L.get("hair"):
             self.L["hair"] = _merge(HAIR_DEFAULT, self.L["hair"])
+        self.L["parts"] = [_merge(PART_DEFAULT, q) for q in (self.L.get("parts") or [])]
         self.s = float(self.C.get("scale", 1.0))
         self.cache = {}
         self._spring = None
@@ -337,7 +350,7 @@ class Live:
         """left / right hair springs simulated once over the whole project (deterministic, any t)"""
         if self._spring is not None:
             return self._spring
-        Hh = self.L["hair"]; P = self.R.P
+        Hh = self.L["hair"] or HAIR_DEFAULT; P = self.R.P
         dt = 1 / 240.0; n = int((float(P.get("duration", 10)) + 1.0) / dt) + 2
         ts = np.arange(n) * dt
         u = np.array([self.root_motion(x) for x in ts[::4]], np.float64)
@@ -388,6 +401,34 @@ class Live:
         self.cache[key] = out
         return out
 
+    def part_mask(self, k, cel, im):
+        """0..1 float mask (scaled px) of swinging part k in this drawing: its colour inside its box (or a PNG)"""
+        key = ("part", k, cel)
+        if key in self.cache:
+            return self.cache[key]
+        q = self.L["parts"][k]; s = self.s
+        if q.get("mask"):
+            m = np.asarray(Image.open(self.R.path(q["mask"])).convert("L").resize(im.size, Image.BILINEAR)) > 127
+        else:
+            a = np.asarray(im).astype(np.int16)
+            rr, gg, bb = q["rgb"]["r"], q["rgb"]["g"], q["rgb"]["b"]
+            m = ((a[..., 0] >= rr[0]) & (a[..., 0] <= rr[1]) & (a[..., 1] >= gg[0]) & (a[..., 1] <= gg[1]) &
+                 (a[..., 2] >= bb[0]) & (a[..., 2] <= bb[1]) & (a[..., 3] > 128))
+            if q.get("box"):
+                bx = q["box"]; inside = np.zeros_like(m)
+                inside[max(0, int(bx[1] * s)):int(bx[3] * s), max(0, int(bx[0] * s)):int(bx[2] * s)] = True
+                m &= inside
+        m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+        nl, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
+        keep = np.zeros_like(m)
+        for j in range(1, nl):
+            if st[j, cv2.CC_STAT_AREA] >= float(q["min_area"]) * s * s:
+                keep[lab == j] = 1
+        keep = cv2.dilate(keep, np.ones((3, 3), np.uint8))                   # take the dark outline with it
+        out = cv2.GaussianBlur(keep.astype(np.float32), (0, 0), max(0.8, 2 * s))
+        self.cache[key] = out
+        return out
+
     def warp(self, im, cel, t):
         """move the head (and the hair hanging from it) of a scaled drawing -> PIL RGBA"""
         g = self.geo(); s = self.s
@@ -396,6 +437,8 @@ class Live:
         sw = (0.0, 0.0)
         if Hh:
             lag = float(Hh["lag"])
+            sw = (self.sway(t, 0, 0.0), self.sway(t, 1, 0.0))
+        if self.L["parts"] and not Hh:
             sw = (self.sway(t, 0, 0.0), self.sway(t, 1, 0.0))
         if abs(deg) < 0.01 and abs(dx) < 0.05 and abs(dy) < 0.05 and abs(sw[0]) < 0.05 and abs(sw[1]) < 0.05:
             return im
@@ -432,6 +475,29 @@ class Live:
             hy = follow * ry
             DX = H * hx + (1 - H) * DX
             DY = H * hy + (1 - H) * DY
+        rows_d = np.arange(h, dtype=np.float32) / s
+        for k, q in enumerate(self.L["parts"]):
+            Mp = self.part_mask(k, cel, im)
+            if not Mp.any():
+                continue
+            bx = q.get("box") or [0, 0, w / s, h / s]
+            root = float(q["root_y"] if q["root_y"] is not None else bx[1])
+            tip = float(q["tip_y"] if q["tip_y"] is not None else bx[3])
+            sp = q["spring"]
+            if sp == "auto":
+                sp = "left" if (bx[0] + bx[2]) / 2 < px else "right"
+            sid = 0 if sp == "left" else 1
+            srow = np.clip((rows_d - root) / max(1.0, tip - root), 0, 1)
+            lag = float(q["lag"])
+            sv = np.array([self.sway(t, sid, lag * v) for v in srow[::3]], np.float32)
+            sv = np.interp(np.arange(h), np.arange(0, h, 3)[:len(sv)], sv).astype(np.float32)
+            swing = (sv * float(q["amp"]) * np.power(srow, 1.2))[:, None]
+            if q["follow"] == "head":
+                qx, qy = rx + swing, ry
+            else:
+                qx, qy = swing + 0 * rx, 0 * ry
+            DX = Mp * qx + (1 - Mp) * DX
+            DY = Mp * qy + (1 - Mp) * DY
         mx = (gx - DX * s).astype(np.float32); my = (gy - DY * s).astype(np.float32)
         a = np.asarray(im).astype(np.float32)
         pm = a.copy(); pm[..., :3] *= a[..., 3:4] / 255.0            # premultiplied: no dark fringes
