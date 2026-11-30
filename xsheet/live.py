@@ -4,9 +4,9 @@ Idea borrowed from Keshin2D (rotejin, MIT): "don't swap the picture, change the 
 character is a set of full drawings (pose x closed / half / open / blink) — so everything is done by warping that
 drawing:
 
-  * mouth / eyes   the mouth openness and the eye closure are continuous values; the in-between pictures are
-                   optical-flow morphs between the drawn key states (closed -> half -> open, open eyes -> blink),
-                   only inside the small boxes where those drawings differ.  No more 1-frame pops.
+  * mouth / eyes   the mouth openness and the eye closure are continuous values; mouth in-betweens are optical-flow
+                   morphs between the drawn key states (closed -> half -> open), eyes close by an eyelid wiping
+                   down over them, only where the open / closed drawings differ.  No more 1-frame pops.
   * head           a slow tilt + turn that grows while the character talks and kicks on speech accents, plus a
                    2 px head-only nod.  Only the head (and the hair hanging from it) moves; the body stays put.
   * hair           the hair (auto colour mask, or a PNG) follows the head at the roots, and two damped springs
@@ -28,19 +28,35 @@ Character config (drawing px of the full-size cels; every key is optional):
                        {"name": "scarf", "box": [538, 320, 620, 690], "rgb": {...}, "follow": "body",
                         "root_y": 320, "tip_y": 690, "amp": 2.5, "lag": 0.2}]}
 
+  * hair "auto"    the default colour rule (blue >= red + 6, bright) suits silver / cool-toned hair like Yukino's;
+                   for black / brown hair, or clothes of the same colour, give "mask": "hair.png" (white = hair;
+                   "hair_{pose}.png" for one mask per pose) or set "hair": null
+  * padding        warp() works on the drawing with a transparent border (live.pad, 32 px) so a tilted head or a
+                   hand at the very edge of the cel is never cut flat; the caller shifts the paste position back
   * parts          ribbons, a scarf end, tassels: pixels of a colour inside a box swing on the same left / right
                    springs as the hair (tips more than roots, rows delayed by lag); "follow": "head" also carries
                    them with the head (hair ornaments), "body" leaves the roots where they are (a scarf)
 """
 import math
+import os
 
-import cv2
 import numpy as np
 from PIL import Image
 
 from . import timing as T
 
 MOUTH_V = {"closed": 0.0, "half": 0.5, "open": 1.0}
+
+
+class _LazyCV2:
+    """OpenCV is only needed when a character uses "live": plain 2D projects (requirements.txt) never import it"""
+    def __getattr__(self, k):
+        import cv2 as _cv2
+        globals()["cv2"] = _cv2
+        return getattr(_cv2, k)
+
+
+cv2 = _LazyCV2()
 
 
 def _ease(x):
@@ -248,10 +264,13 @@ class Live:
         gx, gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
         wa = cv2.remap(a, gx - alpha * fab[..., 0], gy - alpha * fab[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         wb = cv2.remap(b, gx - (1 - alpha) * fba[..., 0], gy - (1 - alpha) * fba[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-        return wa * (1 - alpha) + wb * alpha
+        # the shape moves with alpha, but the colours come (mostly) from one drawing: no see-through double mouths
+        beta = _ease((alpha - 0.44) / 0.12)
+        return wa * (1 - beta) + wb * beta
 
     def eye_parts(self, base, blink, box):
-        """bounding boxes (inside box) of each eye: where the open and the closed drawings differ"""
+        """each eye inside box: (x0, y0, x1, y1, mask) where the open and the closed drawings differ.  Only those
+        pixels move, so what is the same in both drawings (glasses frames, brows, hair) stays perfectly still."""
         key = ("eyeparts", base, blink, tuple(box))
         if key not in self.cache:
             A = np.asarray(self.R.cel(self.cid, base)[0].crop(box)).astype(np.int16)
@@ -259,24 +278,52 @@ class Live:
             d = (np.abs(A - B)[..., :3].max(2) > 30).astype(np.uint8)
             d = cv2.dilate(d, np.ones((3, 3), np.uint8))
             nl, lab, st, _ = cv2.connectedComponentsWithStats(d, 8)
-            parts = sorted([tuple(int(v) for v in st[k, :4]) for k in range(1, nl)], key=lambda r: -r[2] * r[3])[:2]
-            self.cache[key] = [(x, y, x + w, y + h) for x, y, w, h in parts if w * h >= 12]
+            # group every piece into the left / right eye (a lash line can split into several pieces)
+            mid = d.shape[1] / 2.0; groups = {0: [], 1: []}
+            for k in range(1, nl):
+                if st[k, cv2.CC_STAT_AREA] < 4:
+                    continue
+                groups[0 if st[k, 0] + st[k, 2] / 2.0 < mid else 1].append(k)
+            parts = []
+            for ks in groups.values():
+                if not ks:
+                    continue
+                x0 = min(st[k, 0] for k in ks); y0 = min(st[k, 1] for k in ks)
+                x1 = max(st[k, 0] + st[k, 2] for k in ks); y1 = max(st[k, 1] + st[k, 3] for k in ks)
+                m = np.isin(lab[y0:y1, x0:x1], ks)
+                # lines that are black in BOTH drawings (a glasses frame, even if redrawn 1-2 px off) never move
+                la = A[y0:y1, x0:x1, :3].mean(2) < 50; lb = B[y0:y1, x0:x1, :3].mean(2) < 50
+                k5 = np.ones((5, 5), np.uint8)
+                static = (la & (cv2.dilate(lb.astype(np.uint8), k5) > 0)) | (lb & (cv2.dilate(la.astype(np.uint8), k5) > 0))
+                static = cv2.dilate(static.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+                parts.append((int(x0), int(y0), int(x1), int(y1), (m & ~static).astype(np.float32)))
+            self.cache[key] = parts
         return self.cache[key]
 
     def lid(self, cur, blink, c, box):
-        """eyes closing by closure c: each open eye is squashed down onto its lower lid (the upper lashes travel
-        down like a lid) over the closed drawing; the closed drawing itself from c >= 0.85"""
+        """eyes closing by closure c: an eyelid wipes down over each eye — above the lid the closed drawing, below it
+        the open eye, a dark lid line at the edge — then the closed drawing itself from c >= 0.7.  Only the pixels
+        where the open and closed drawings differ are touched (glasses frames stay put); nothing is squashed, so a
+        closed drawing redrawn a few px off never tears."""
         B = np.asarray(self.R.cel(self.cid, blink)[0].crop(box)).astype(np.float32)
-        if c >= 0.85:
+        if c >= 0.7:
             return B
-        out = B.copy()
-        k = max(0.08, 1.0 - c / 0.85)
-        base = self.face_set_base
-        for (x0, y0, x1, y1) in self.eye_parts(base, blink, box):
-            h = y1 - y0; nh = max(1, int(round(h * k)))
-            src = cur[y0:y1, x0:x1]
-            sq = cv2.resize(src, (x1 - x0, nh), interpolation=cv2.INTER_AREA)
-            out[y1 - nh:y1, x0:x1] = sq
+        out = cur.copy()
+        f = _ease(c / 0.7)
+        for (x0, y0, x1, y1, m) in self.eye_parts(self.face_set_base, blink, box):
+            rows = np.nonzero(m.any(1))[0]
+            if len(rows) < 2:
+                continue
+            top, bot = rows[0], rows[-1]
+            lidy = top + f * (bot - top) * 0.55          # the lid stops half way: then the closed drawing
+            yy = np.arange(y1 - y0, dtype=np.float32)[:, None]
+            above = np.clip(lidy - yy + 0.5, 0, 1) * m                  # covered by the lid
+            line = np.clip(1.6 - np.abs(yy - lidy) / max(1.0, 1.2 * self.s * 2), 0, 1) * m * (0.25 + 0.6 * f)
+            reg = out[y0:y1, x0:x1]
+            reg = B[y0:y1, x0:x1] * above[..., None] + reg * (1 - above[..., None])
+            ink = np.array([38, 28, 30, 255], np.float32)
+            reg = ink * line[..., None] + reg * (1 - line[..., None])
+            out[y0:y1, x0:x1] = reg
         return out
 
     def face(self, fs, t):
@@ -384,7 +431,12 @@ class Live:
             return self.cache[key]
         Hh = self.L["hair"]
         if Hh["mask"] and Hh["mask"] != "auto":
-            m = np.asarray(Image.open(self.R.path(Hh["mask"])).convert("L").resize(im.size, Image.BILINEAR)) > 127
+            # one PNG, or one per pose: "assets/characters/yukino/hair_{pose}.png" ({cel} = the whole cel name)
+            rel = Hh["mask"].format(cel=cel, pose=cel.rsplit("_", 1)[0])
+            if not os.path.exists(self.R.path(rel)):
+                m = np.zeros((im.height, im.width), bool)
+            else:
+                m = np.asarray(Image.open(self.R.path(rel)).convert("L").resize(im.size, Image.BILINEAR)) > 127
         else:
             a = np.asarray(im).astype(np.int16)
             r, g, b, al = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
@@ -429,68 +481,77 @@ class Live:
         self.cache[key] = out
         return out
 
+    def _grid(self, w, h, pad):
+        """per-size static arrays: pixel grid, drawing-px coordinates, head weight, hair row factors"""
+        key = ("grid", w, h, pad)
+        if key in self.cache:
+            return self.cache[key]
+        g = self.geo(); s = self.s
+        W2, H2 = w + 2 * pad, h + 2 * pad
+        gx, gy = np.meshgrid(np.arange(W2, dtype=np.float32), np.arange(H2, dtype=np.float32))
+        X, Y = (gx - pad) / s, (gy - pad) / s                        # drawing px
+        fy = 1 - np.clip((Y - g["chin"]) / max(1.0, g["neck"]), 0, 1); fy = fy * fy * (3 - 2 * fy)
+        fe = g["feather"]
+        fx = np.clip(np.minimum(X - (g["x0"] - fe), (g["x1"] + fe) - X) / max(1.0, fe), 0, 1); fx = fx * fx * (3 - 2 * fx)
+        G = {"gx": gx, "gy": gy, "X": X, "Y": Y, "wh": fy * fx, "rows": (np.arange(H2, dtype=np.float32) - pad) / s}
+        Hh = self.L["hair"]
+        if Hh:
+            root = float(Hh.get("root_y") or g["chin"]); tip = float(Hh.get("tip_y") or (root + 600))
+            sy = np.clip((Y - root) / max(1.0, tip - root), 0, 1)
+            G["hair_follow"] = 1 - (1 - float(Hh["follow_tip"])) * sy
+            G["hair_pow"] = np.power(sy, 1.3)
+            G["hair_side"] = np.clip((X - g["pivot"][0]) / 40.0 + 0.5, 0, 1)   # 0 left of the face centre, 1 right
+            G["hair_srow"] = np.clip((G["rows"] - root) / max(1.0, tip - root), 0, 1)
+        self.cache[key] = G
+        return G
+
+    def _row_sway(self, t, side, lag, srow, H2):
+        sv = np.array([self.sway(t, side, lag * v) for v in srow[::3]], np.float32)
+        return np.interp(np.arange(H2), np.arange(0, H2, 3)[:len(sv)], sv).astype(np.float32)
+
     def warp(self, im, cel, t):
-        """move the head (and the hair hanging from it) of a scaled drawing -> PIL RGBA"""
+        """move the head (and the hair / parts hanging from it) of a scaled drawing.
+        -> (PIL RGBA padded by pad px on every side, pad): paste it pad px up-left of the drawing's place"""
         g = self.geo(); s = self.s
         deg, dx, dy = self.head(t)
         Hh = self.L["hair"]
         sw = (0.0, 0.0)
-        if Hh:
-            lag = float(Hh["lag"])
-            sw = (self.sway(t, 0, 0.0), self.sway(t, 1, 0.0))
-        if self.L["parts"] and not Hh:
+        if Hh or self.L["parts"]:
             sw = (self.sway(t, 0, 0.0), self.sway(t, 1, 0.0))
         if abs(deg) < 0.01 and abs(dx) < 0.05 and abs(dy) < 0.05 and abs(sw[0]) < 0.05 and abs(sw[1]) < 0.05:
-            return im
+            return im, 0
+        pad = int(self.L.get("pad", 32))
         w, h = im.size
-        gx, gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
-        X, Y = gx / s, gy / s                                       # drawing px
+        G = self._grid(w, h, pad); X, Y = G["X"], G["Y"]; H2 = h + 2 * pad
         px, py = g["pivot"]
         th = math.radians(deg); c, sn = math.cos(th), math.sin(th)
         # rigid head motion of every point (drawing px): rotate about the neck pivot + shift
         rx = c * (X - px) - sn * (Y - py) + px - X + dx
         ry = sn * (X - px) + c * (Y - py) + py - Y + dy
-        fy = 1 - np.clip((Y - g["chin"]) / max(1.0, g["neck"]), 0, 1); fy = fy * fy * (3 - 2 * fy)
-        fe = g["feather"]
-        fx = np.clip(np.minimum(X - (g["x0"] - fe), (g["x1"] + fe) - X) / max(1.0, fe), 0, 1); fx = fx * fx * (3 - 2 * fx)
-        wh = fy * fx
-        DX = wh * rx; DY = wh * ry
+        DX = G["wh"] * rx; DY = G["wh"] * ry
         if Hh:
-            H = self.hair_mask(cel, im)
-            root = float(Hh.get("root_y") or g["chin"]); tip = float(Hh.get("tip_y") or (root + 600))
-            sy = np.clip((Y - root) / max(1.0, tip - root), 0, 1)
-            follow = 1 - (1 - float(Hh["follow_tip"])) * sy
-            lag = float(Hh["lag"])
-            # sway of each row: its own delay down the strand (tips later than roots)
-            rows = np.arange(h, dtype=np.float32) / s
-            srow = np.clip((rows - root) / max(1.0, tip - root), 0, 1)
-            amp = float(Hh["amp"])
-            swl = np.array([self.sway(t, 0, lag * v) for v in srow[::4]], np.float32)
-            swr = np.array([self.sway(t, 1, lag * v) for v in srow[::4]], np.float32)
-            swl = np.interp(np.arange(h), np.arange(0, h, 4)[:len(swl)], swl).astype(np.float32)
-            swr = np.interp(np.arange(h), np.arange(0, h, 4)[:len(swr)], swr).astype(np.float32)
-            side = np.clip((X - px) / 40.0 + 0.5, 0, 1)            # 0 left of the face centre, 1 right
-            swing = (swl[:, None] * (1 - side) + swr[:, None] * side) * amp * np.power(sy, 1.3)
-            hx = follow * rx + swing
-            hy = follow * ry
+            H = np.pad(self.hair_mask(cel, im), pad)
+            lag = float(Hh["lag"]); amp = float(Hh["amp"])
+            swl = self._row_sway(t, 0, lag, G["hair_srow"], H2); swr = self._row_sway(t, 1, lag, G["hair_srow"], H2)
+            side = G["hair_side"]
+            swing = (swl[:, None] * (1 - side) + swr[:, None] * side) * amp * G["hair_pow"]
+            hx = G["hair_follow"] * rx + swing
+            hy = G["hair_follow"] * ry
             DX = H * hx + (1 - H) * DX
             DY = H * hy + (1 - H) * DY
-        rows_d = np.arange(h, dtype=np.float32) / s
         for k, q in enumerate(self.L["parts"]):
             Mp = self.part_mask(k, cel, im)
             if not Mp.any():
                 continue
+            Mp = np.pad(Mp, pad)
             bx = q.get("box") or [0, 0, w / s, h / s]
             root = float(q["root_y"] if q["root_y"] is not None else bx[1])
             tip = float(q["tip_y"] if q["tip_y"] is not None else bx[3])
             sp = q["spring"]
             if sp == "auto":
                 sp = "left" if (bx[0] + bx[2]) / 2 < px else "right"
-            sid = 0 if sp == "left" else 1
-            srow = np.clip((rows_d - root) / max(1.0, tip - root), 0, 1)
-            lag = float(q["lag"])
-            sv = np.array([self.sway(t, sid, lag * v) for v in srow[::3]], np.float32)
-            sv = np.interp(np.arange(h), np.arange(0, h, 3)[:len(sv)], sv).astype(np.float32)
+            srow = np.clip((G["rows"] - root) / max(1.0, tip - root), 0, 1)
+            sv = self._row_sway(t, 0 if sp == "left" else 1, float(q["lag"]), srow, H2)
             swing = (sv * float(q["amp"]) * np.power(srow, 1.2))[:, None]
             if q["follow"] == "head":
                 qx, qy = rx + swing, ry
@@ -498,10 +559,10 @@ class Live:
                 qx, qy = swing + 0 * rx, 0 * ry
             DX = Mp * qx + (1 - Mp) * DX
             DY = Mp * qy + (1 - Mp) * DY
-        mx = (gx - DX * s).astype(np.float32); my = (gy - DY * s).astype(np.float32)
-        a = np.asarray(im).astype(np.float32)
+        mx = (G["gx"] - DX * s).astype(np.float32); my = (G["gy"] - DY * s).astype(np.float32)
+        a = np.zeros((H2, w + 2 * pad, 4), np.float32); a[pad:pad + h, pad:pad + w] = np.asarray(im)
         pm = a.copy(); pm[..., :3] *= a[..., 3:4] / 255.0            # premultiplied: no dark fringes
         o = cv2.remap(pm, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
         al = o[..., 3:4]
         o[..., :3] = np.where(al > 0.5, o[..., :3] * 255.0 / np.maximum(al, 1e-3), 0)
-        return Image.fromarray(np.clip(o + 0.5, 0, 255).astype(np.uint8), "RGBA")
+        return Image.fromarray(np.clip(o + 0.5, 0, 255).astype(np.uint8), "RGBA"), pad

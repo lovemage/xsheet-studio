@@ -29,6 +29,12 @@ def drawing(mouth="closed", eyes="open"):
     return im
 
 
+def unpad(res):
+    im, pad = res
+    a = np.asarray(im).astype(int)
+    return a[pad:a.shape[0] - pad, pad:a.shape[1] - pad] if pad else a
+
+
 class FakeR:
     def __init__(self, d, P):
         self.d, self.P, self._c = d, P, {}
@@ -104,13 +110,13 @@ class LiveTest(unittest.TestCase):
         P = self.project({"head": {"tilt_deg": 0, "turn_px": 0, "nod_px": 0, "accent_deg": 0}})
         lv = LV.Live(FakeR(self.d, P), "a")
         im = lv.R.cel("a", "closed")[0]
-        self.assertIs(lv.warp(im, "closed", 1.3), im)
+        self.assertIs(lv.warp(im, "closed", 1.3)[0], im)
 
     def test_head_moves_body_stays(self):
         P = self.project({"head": {"pivot": [100, 140], "chin": 130, "neck": 15, "x0": 60, "x1": 140, "tilt_deg": 4, "turn_px": 4}})
         lv = LV.Live(FakeR(self.d, P), "a")
         im = lv.R.cel("a", "closed")[0]
-        a = np.asarray(im).astype(int); b = np.asarray(lv.warp(im, "closed", 1.4)).astype(int)
+        a = np.asarray(im).astype(int); b = unpad(lv.warp(im, "closed", 1.4))
         self.assertGreater(np.abs(a[30:130] - b[30:130]).sum(), 0)           # head
         self.assertEqual(np.abs(a[200:] - b[200:]).max(), 0)                # body untouched (no hair config)
 
@@ -122,7 +128,7 @@ class LiveTest(unittest.TestCase):
         sw = [abs(lv.sway(t, 0, 0.0)) for t in np.arange(0, 4, 0.05)]
         self.assertGreater(max(sw), 0.3)
         im = lv.R.cel("a", "closed")[0]
-        a = np.asarray(im).astype(int); b = np.asarray(lv.warp(im, "closed", 2.0)).astype(int)
+        a = np.asarray(im).astype(int); b = unpad(lv.warp(im, "closed", 2.0))
         self.assertGreater(np.abs(a[220:, 40:60] - b[220:, 40:60]).sum(), 0)  # hair tips (outside the body) moved
 
     def test_parts_swing_with_the_hair_springs(self):
@@ -133,11 +139,28 @@ class LiveTest(unittest.TestCase):
         lv = LV.Live(FakeR(self.d, P), "a")
         im = lv.R.cel("a", "closed")[0]
         self.assertGreater(lv.part_mask(0, "closed", im).sum(), 100)
-        diffs = [np.abs(np.asarray(im).astype(int) - np.asarray(lv.warp(im, "closed", t)).astype(int))[250:, 55:145].sum()
+        diffs = [np.abs(np.asarray(im).astype(int) - unpad(lv.warp(im, "closed", t)))[250:, 55:145].sum()
                  for t in (0.7, 1.3, 2.1)]
         self.assertGreater(max(diffs), 0)                                     # the body-coloured part moved
-        a = np.asarray(im).astype(int); b = np.asarray(lv.warp(im, "closed", 1.3)).astype(int)
+        a = np.asarray(im).astype(int); b = unpad(lv.warp(im, "closed", 1.3))
         self.assertEqual(np.abs(a[:20] - b[:20]).max(), 0)                   # nothing else (no head motion)
+
+    def test_head_at_the_top_edge_is_not_cut(self):
+        top = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(top)
+        d.ellipse((60, 0, 140, 100), fill=(250, 225, 210, 255))             # head touching the cel's top edge
+        d.rectangle((60, 120, 140, 290), fill=(230, 215, 190, 255))
+        top.save(os.path.join(self.d, "edge.png"))
+        P = self.project({"head": {"pivot": [100, 110], "chin": 100, "neck": 15, "x0": 60, "x1": 140,
+                                   "tilt_deg": 0, "turn_px": 0, "accent_deg": 0, "nod_px": 0}})
+        P["characters"]["a"]["cels"]["edge"] = "edge.png"
+        P["characters"]["a"]["live"]["head"]["tilt_deg"] = 6.0
+        lv = LV.Live(FakeR(self.d, P), "a")
+        im = lv.R.cel("a", "edge")[0]
+        out, pad = lv.warp(im, "edge", 1.3)
+        self.assertGreater(pad, 0)
+        al = np.asarray(out)[..., 3]
+        self.assertGreater(int(al[:pad].max()), 0)                           # the tilted head reaches above row 0
+        self.assertGreaterEqual(int((al > 128).sum()), int((np.asarray(im)[..., 3] > 128).sum() * 0.98))
 
 
 if __name__ == "__main__":
