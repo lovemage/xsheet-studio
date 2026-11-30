@@ -159,7 +159,7 @@ class Live:
         self.R, self.cid = R, cid
         self.C = R.P["characters"][cid]
         self.L = _merge(DEFAULT, self.C.get("live") or {})
-        if self.L.get("hair"):
+        if isinstance(self.L.get("hair"), dict):                     # "hair": {} = the automatic colour rule
             self.L["hair"] = _merge(HAIR_DEFAULT, self.L["hair"])
         self.L["parts"] = [_merge(PART_DEFAULT, q) for q in (self.L.get("parts") or [])]
         self.s = float(self.C.get("scale", 1.0))

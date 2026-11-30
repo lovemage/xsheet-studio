@@ -61,6 +61,8 @@ def main(argv=None):
     s.add_argument("--plot", default=None, help="video: write a motion chart PNG")
     s.add_argument("--times", type=float, nargs="+", help="project: timestamps rendered twice for the determinism check")
     s.add_argument("--json", action="store_true", dest="as_json")
+    s = sub.add_parser("live-check", help="your own character + live motion: overlay of what moves, suggested settings")
+    s.add_argument("project"); s.add_argument("--char", default=None); s.add_argument("--pose", default=None)
     a = ap.parse_args(argv)
 
     if a.cmd == "serve":
@@ -111,6 +113,9 @@ def main(argv=None):
             print("OK" if res["ok"] else f"FAILED ({len(res['errors'])} errors)")
         if not res["ok"]:
             sys.exit(1)
+    elif a.cmd == "live-check":
+        from .live_check import check
+        check(a.project, a.char, a.pose)
     elif a.cmd == "audit":
         from . import audit as au
         if os.path.isdir(a.target):

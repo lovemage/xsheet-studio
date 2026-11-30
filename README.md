@@ -87,6 +87,22 @@ xsheet-studio 只提供骨架，**素材、角色、背景、風格都是你的*
 - **髮帶、圍巾、流蘇**：`parts` 指定顏色＋範圍，跟著頭髮的彈簧左右微擺（髮飾跟著頭、圍巾根部固定）。
 - 角色加上 `"live": {}` 就能用，參數見 [docs/vlog-mode.md](docs/vlog-mode.md#live-motion)。
 
+
+### 14. 換成你自己的角色（含 Live 動作）
+任何角色都能換進來，不用改程式。Live 動作（連續眨眼／嘴型、擺頭、髮絲）會用到「頭在哪、頭髮是哪些像素」，所以換角色時照這 5 步走：
+
+1. **準備圖**：每個姿勢 4 張、同一張畫布、頭的位置一致：`stand_closed.png`、`stand_half.png`、`stand_open.png`、`stand_blink.png`（`姿勢_嘴型`）。叫 AI「其他地方都不要動，只改嘴巴跟眼睛」；有點偏也沒關係，工具會對齊。
+2. **放進專案**：寫進 `project.json` 的 `characters.<id>.cels / faces`（或在編輯器拖進去），角色加上 `"live": {}`。
+3. **一鍵檢查**：`python -m xsheet live-check <專案> --char <id>` → 產生 `out/live_check_<id>.png`：
+   黃框＝會變形的嘴／眼、綠色＝會擺動的頭（點＝轉軸、橫線＝下巴）、洋紅＝會甩的頭髮、青色＝髮帶／圍巾。
+   終端機會印出建議的 `"live"` 設定與警告；位置不對就改 `head.pivot / chin / x0 / x1`（原圖像素）。
+4. **頭髮**：自動規則是給銀白、偏冷色的長髮（例如雪乃）。
+   - 短髮或不想甩：`"hair": null`
+   - 黑髮、棕髮，或衣服跟頭髮同色（警告「hair mask covers 70%」）：給遮罩 `"hair": {"mask": "assets/characters/<id>/hair_{pose}.png"}`（白＝頭髮，每個姿勢一張）
+5. **髮帶、圍巾、流蘇**：`"parts": [{"box": [x0, y0, x1, y1], "rgb": {...}, "follow": "head" 或 "body"}]`，用 live-check 的青色確認只抓到它們。
+
+眼鏡不用設定：眨眼只動「張眼／閉眼圖不一樣的像素」，兩張都黑的鏡框永遠不動。檢查完用 `python -m xsheet render <專案> --preview 1.0 2.5` 抽幾格看，再正式輸出。一鍵換主持人（`variants`）時，每個角色各自帶自己的 `live` 設定。
+
 > 適合：對話劇、短劇、系列梗圖短片、教學角色、Vtuber 風格短片、廣告短片、雙語互動動畫。
 > 不適合單獨完成的：大幅度 3D 轉鏡或超複雜連續格鬥。這些鏡頭可以用影片模型做，之後再接進來混合剪輯。
 

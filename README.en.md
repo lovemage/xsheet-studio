@@ -88,6 +88,22 @@ Borrows the "don't swap the picture, change the shape" idea of [Keshin2D](https:
 - **Ribbons, scarf ends, tassels**: `parts` (a colour + a box) swing on the hair springs (ornaments ride with the head, a scarf keeps its root).
 - Add `"live": {}` to a character; options in [docs/vlog-mode.md](docs/vlog-mode.md#live-motion).
 
+
+### 14. Use your own character (with live motion)
+Any character can be swapped in without code. Live motion (smooth blinks / mouths, head motion, hair) needs to know where the head is and which pixels are hair, so follow these 5 steps:
+
+1. **Drawings**: 4 per pose on the same canvas with the head in the same place: `stand_closed.png`, `stand_half.png`, `stand_open.png`, `stand_blink.png` (`pose_mouth`). Ask the image AI to "change only the mouth and eyes"; small shifts are auto-aligned.
+2. **Into the project**: `characters.<id>.cels / faces` in `project.json` (or drag them into the editor), then add `"live": {}`.
+3. **One-command check**: `python -m xsheet live-check <project> --char <id>` writes `out/live_check_<id>.png`:
+   yellow = mouth / eye boxes that morph, green = the head area that moves (dot = pivot, line = chin), magenta = hair that swings, cyan = ribbons / scarf parts.
+   It prints a suggested `"live"` block and warnings; fix `head.pivot / chin / x0 / x1` (drawing px) if they are off.
+4. **Hair**: the automatic rule is meant for silver / cool-toned long hair (like Yukino).
+   - Short hair or no swing: `"hair": null`
+   - Black / brown hair, or clothes of the hair's colour (warning "hair mask covers 70%"): give masks `"hair": {"mask": "assets/characters/<id>/hair_{pose}.png"}` (white = hair, one per pose)
+5. **Ribbons, scarves, tassels**: `"parts": [{"box": [x0, y0, x1, y1], "rgb": {...}, "follow": "head" or "body"}]`; check the cyan overlay catches only them.
+
+Glasses need nothing: blinks only change pixels that differ between the open / closed drawings, so a frame that is black in both never moves. Check a few frames with `python -m xsheet render <project> --preview 1.0 2.5` before the full render. With one-click host switching (`variants`), every character keeps its own `live` block.
+
 > Great for dialogue sketches, short comedy series, explainer characters, VTuber-style shorts, ads, and bilingual interactive episodes.
 > Not meant to do alone: big 3D camera rotations or complex continuous full-body fights — generate those shots with a video model and mix them in.
 

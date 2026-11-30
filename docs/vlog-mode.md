@@ -170,6 +170,16 @@ Keshin2D-style motion for one flat drawing per state (no part rig). Export rende
   left / right spring (`spring`: left / right / auto), tips more than roots. `follow: "head"` also carries them with
   the head (hair ornaments); `"body"` keeps the roots still (a scarf hanging from the neck).
 
+### Use your own character
+1. Cels: `<pose>_closed / _half / _open / _blink.png` per pose, same canvas, head in the same place.
+2. Add them to `characters.<id>` (`cels`, `faces`) and set `"live": {}`.
+3. `python -m xsheet live-check <project> [--char id] [--pose stand]` -> `out/live_check_<id>.png`
+   (yellow mouth / eye boxes, green head weight with pivot + chin, magenta hair, cyan parts) and a suggested
+   `"live"` block. Warnings: missing drawings, no mouth / eye difference (unaligned drawings), hair mask covering
+   > 45 % of the drawing (the colour rule is catching clothes) or < 1 % (dark hair: give a mask or `"hair": null`).
+4. Hair: `null` (short hair), `{}` (auto rule, silver / cool hair), or `{"mask": "assets/characters/<id>/hair_{pose}.png"}`.
+5. Parts: a colour range + a box per ribbon / scarf end; `follow: "head"` for hair ornaments, `"body"` for a scarf.
+
 ### Lip-sync v2
 `"lipsync": {"engine": "v2"}` — hysteresis thresholds, pauses snap closed, every mouth held ≥ 2 drawings,
 long vowels flutter. Tunables: `open`, `open_off`, `half`, `half_off`, `pause`, `min_hold`, `flutter`.

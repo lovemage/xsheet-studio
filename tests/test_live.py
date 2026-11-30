@@ -162,6 +162,28 @@ class LiveTest(unittest.TestCase):
         self.assertGreater(int(al[:pad].max()), 0)                           # the tilted head reaches above row 0
         self.assertGreaterEqual(int((al > 128).sum()), int((np.asarray(im)[..., 3] > 128).sum() * 0.98))
 
+    def test_live_check_writes_overlay_and_suggests(self):
+        from xsheet import project as prj
+        from xsheet.live_check import check
+        d = tempfile.mkdtemp()
+        try:
+            os.makedirs(os.path.join(d, "assets"), exist_ok=True)
+            for k in ("closed", "half", "open", "blink"):
+                shutil.copy2(os.path.join(self.d, f"{k}.png"), os.path.join(d, "assets", f"{k}.png"))
+            P = prj.blank("t", 3.0)
+            P["characters"] = {"a": {"name": "a", "x": 0, "y": 0, "scale": 1.0, "z": 50,
+                                     "cels": {k: f"assets/{k}.png" for k in ("closed", "half", "open", "blink")},
+                                     "faces": {"default": {k: k for k in ("closed", "half", "open", "blink")}},
+                                     "live": {"hair": {"min_area": 100}}}}
+            prj.save(d, P)
+            res = check(d)
+            cid, dst, warn, sug, stats = res[0]
+            self.assertTrue(os.path.exists(dst))
+            self.assertIn("pivot", sug["head"])
+            self.assertGreater(stats["hair_share"], 0.05)                       # the bluish block is found as hair
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
 
 if __name__ == "__main__":
     unittest.main()
