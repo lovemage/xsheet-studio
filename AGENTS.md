@@ -23,6 +23,7 @@ Choose the lowest-friction mode your environment supports:
 | `docs/project-format.md` | Every `project.json` / `variants.json` field |
 | `docs/agent-guide.md` | Copy-paste prompts and tutorials (繁中 / English) |
 | `docs/ai-image-guide.md` | Making the still layers with image AI |
+| `docs/vlog-mode.md` | **Vlog mode (v2)**: live-action plate + drawn character — track, masks, text, relight, shadows, explode, alpha |
 | `examples/principles-demo` | Every principle in one 7.5 s scene; `--variant style=before` renders the linear version |
 | `tests/test_animation.py` | `python -m unittest discover -s tests` — principle checks + editor/renderer parity |
 
@@ -165,3 +166,16 @@ Read `.claude/skills/animation-principles/SKILL.md` first; all fields in `docs/p
 - **Smear (`smear`)**: ghosts + stretch on the fastest 1–2 frames.
 - **Ink effects (`effects.fx`, `actions.<a>.fx`)**: `puff` dust, `shock` lines, `sweat` drops, `impact` ring + 1-frame flash — at a time or fired by a drawing.
 - **Checks**: `validate` prints `anim:` hints; `audit <project>` / `audit <video> --deshake`; `python -m unittest discover -s tests`.
+
+## Vlog Mode (v2): drawn character inside live-action footage
+
+Full guide: `docs/vlog-mode.md`. Extras: `pip install -r requirements-vlog.txt`.
+- `background: {type: "video", src, in, rate, audio_gain_db}` — a phone/gimbal clip as the plate.
+- `python -m xsheet track <p>` — per-frame camera move; layers follow with `track_bind: true | 0..1 | "shake"`.
+- `python -m xsheet mask <p> --mode sky|dark|poly|rembg` — plate cut-outs drawn back over text (z 35) or the character (z 70).
+- `texts[]` — titles with `reflection` (water) or 4-point `perspective` (ground), `vertical`, `anim`.
+- `relight` — auto plate colour/exposure, light wrap, rim light, dapple, grain; character `shadow` (contact + cast).
+- `lipsync: {engine: "v2"}`, character `blink_auto`, `nod` — for long narration hosts.
+- `render --explode "0:0,1:1,4:1,5:0"`, `--alpha` (ProRes 4444), `--grid`, `--hide mask`, `--from/--to`.
+- REST: `/api/plate-info`, `/api/plate-frame`, `/api/vlog/state`, `/api/layer`, `/api/frame`, `/api/track`, `/api/mask`.
+

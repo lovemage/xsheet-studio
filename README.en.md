@@ -79,6 +79,14 @@ Implemented after measuring KANA's "AI × Disney's 12 principles" BEFORE/AFTER v
 - **Demo**: `examples/principles-demo`; `--variant style=before` renders the same scene the linear way for an A/B.
 - Agents load the workflow from `.claude/skills/animation-principles/SKILL.md`.
 
+### 13. Live character motion: morphing eyes / mouth, a head that moves with the voice, hair on springs (v2.1)
+Borrows the "don't swap the picture, change the shape" idea of [Keshin2D](https://github.com/rotejin/Keshin2D) (rotejin, MIT) without a part rig or redrawing: it works on the existing closed / half / open / blink drawings.
+- **Mouth**: lip-sync cues become a continuous openness; in-betweens between closed → half → open are optical-flow morphs.
+- **Blinks**: the open eye is squashed down onto the lower lid frame by frame before the closed drawing appears — no ghosting.
+- **Head**: only the head moves (the body stays). Tilt / turn grow while talking; speech accents give a 2 px head-only nod.
+- **Hair**: found by hair colour (or a mask PNG); roots follow the head, two springs (damping 0.27) swing the tips a beat later.
+- Add `"live": {}` to a character; options in [docs/vlog-mode.md](docs/vlog-mode.md#live-motion).
+
 > Great for dialogue sketches, short comedy series, explainer characters, VTuber-style shorts, ads, and bilingual interactive episodes.
 > Not meant to do alone: big 3D camera rotations or complex continuous full-body fights — generate those shots with a video model and mix them in.
 
@@ -175,3 +183,7 @@ The images in `examples/milk-tea/` were generated with an OpenAI image model (vi
 ## License
 
 The code is under the MIT License (see [LICENSE](LICENSE)).
+
+## 🎬 Vlog mode (v2): a drawn character inside live-action footage
+
+Video plate background, per-frame camera tracking, plate cut-out masks (text behind the trees, character behind the foreground), water-reflection and ground-perspective text, auto relight + light wrap + rim light, contact shadows, a 3D five-layer exploded render and transparent host overlays — no video-generation AI. Guide: [docs/vlog-mode.md](docs/vlog-mode.md) (`pip install -r requirements-vlog.txt`).

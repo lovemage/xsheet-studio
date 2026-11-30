@@ -12,8 +12,17 @@
   POST /api/blinks             regenerate blink track -> list
   POST /api/build              recompute all dialogue cues (+ optional layout=1, blinks=1) -> project.json
   GET  /api/validate           check project.json files, references, timing -> {ok, errors, warnings}
-  POST /api/render?fps=30      mix + render in the background;  GET /api/render -> progress"""
-import json, os, re, shutil, threading, time, webbrowser
+  POST /api/render?fps=30      mix + render in the background;  GET /api/render -> progress
+
+  vlog mode (live-action plate):
+  GET  /api/plate-info          {fps, n, w, h, in, rate} of the background video (or {} )
+  GET  /api/plate-frame?i=IDX&w=1280   one plate frame (JPEG) by source frame index
+  POST /api/vlog/state          the editor's current (unsaved) project -> used by /api/layer and /api/frame
+  GET  /api/layer?key=K&t=T&w=1280     one rendered layer (PNG with alpha): text:<id> | mask:<id> | shadow:<char>
+  GET  /api/frame?t=T&w=1280    the exact Python frame (JPEG) — the editor's "exact preview"
+  POST /api/track               run camera tracking (python -m xsheet track) -> summary
+  POST /api/mask?mode=sky&id=skyline&region=0,610    make plate masks (python -m xsheet mask)"""
+import copy, hashlib, io, json, os, re, shutil, threading, time, webbrowser
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 
@@ -26,6 +35,33 @@ MEDIA = {".png", ".jpg", ".jpeg", ".webp", ".wav", ".mp3", ".m4a", ".ogg", ".fla
 class State:
     root = None
     job = {"running": False, "stage": "", "frame": 0, "total": 0, "file": None, "error": None}
+    vlogP = None            # project as the editor currently has it (unsaved edits included)
+    rev = ""                # hash of vlogP
+    R = None; R_rev = None  # cached Renderer for that project
+    layer_cache = {}        # (rev, t-key) -> {key: RGBA}
+    lock = threading.Lock()
+
+
+def vlog_renderer():
+    """A Renderer for the editor's current project (rebuilt when the project changes)."""
+    from .render import Renderer
+    if State.R is not None and State.R_rev == State.rev:
+        return State.R
+    R = Renderer(State.root, P=State.vlogP)
+    State.R, State.R_rev = R, State.rev; State.layer_cache = {}
+    return R
+
+
+def to_bytes(im, fmt, w=None):
+    if w and im.width != w:
+        from PIL import Image
+        im = im.resize((int(w), round(im.height * int(w) / im.width)), Image.BILINEAR)
+    b = io.BytesIO()
+    if fmt == "JPEG":
+        im.convert("RGB").save(b, "JPEG", quality=88)
+    else:
+        im.save(b, "PNG", compress_level=1)
+    return b.getvalue()
 
 
 def inside(rel):
@@ -82,6 +118,10 @@ class H(SimpleHTTPRequestHandler):
         self.send_response(code); self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
 
+    def _bin(self, data, ctype):
+        self.send_response(200); self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+
     def _body(self):
         return self.rfile.read(int(self.headers.get("Content-Length") or 0))
 
@@ -104,6 +144,44 @@ class H(SimpleHTTPRequestHandler):
             return self._json(State.job)
         if u.path == "/api/validate":
             return self._json(prj.validate(State.root))
+        if u.path == "/api/plate-info":
+            from . import plate as PL
+            P = State.vlogP or prj.load(State.root)
+            sp = PL.bg_spec(prj.normalize(copy.deepcopy(P)))
+            if not sp or not os.path.exists(os.path.join(State.root, sp["src"])):
+                return self._json({})
+            fps, n, w, h = PL.probe(os.path.join(State.root, sp["src"]))
+            return self._json({"fps": fps, "n": n, "w": w, "h": h, "in": sp["in"], "rate": sp["rate"], "src": sp["src"]})
+        if u.path == "/api/plate-frame":
+            with State.lock:
+                R = vlog_renderer()
+                if R.plate is None:
+                    return self._json({"error": "no plate"}, 404)
+                i = max(0, min(R.plate.n - 1, int(q.get("i", ["0"])[0])))
+                from PIL import Image
+                data = to_bytes(Image.fromarray(R.plate.array(i)), "JPEG", q.get("w", [None])[0])
+            return self._bin(data, "image/jpeg")
+        if u.path == "/api/layer":
+            key = q.get("key", [""])[0]; t = float(q.get("t", ["0"])[0])
+            with State.lock:
+                R = vlog_renderer()
+                ck = (State.rev, round(t * 30))
+                if ck not in State.layer_cache:
+                    if len(State.layer_cache) > 90:
+                        State.layer_cache.clear()
+                    State.layer_cache[ck] = {L["key"]: L["img"] for L in R.layers(t)} if R.vlog else {}
+                im = State.layer_cache[ck].get(key)
+                if im is None:
+                    from PIL import Image
+                    im = Image.new("RGBA", (R.W, R.H), (0, 0, 0, 0))
+                data = to_bytes(im, "PNG", q.get("w", [None])[0])
+            return self._bin(data, "image/png")
+        if u.path == "/api/frame":
+            t = float(q.get("t", ["0"])[0])
+            with State.lock:
+                R = vlog_renderer()
+                data = to_bytes(R.frame(t), "JPEG", q.get("w", [None])[0])
+            return self._bin(data, "image/jpeg")
         if u.path == "/api/variants":
             V = prj.load_variants(State.root)
             for sl in V["slots"]:
@@ -125,6 +203,28 @@ class H(SimpleHTTPRequestHandler):
                     shutil.copy2(src, os.path.join(bk, time.strftime("project_%Y%m%d_%H%M%S.json")))
                 prj.save(State.root, P)
                 return self._json({"ok": True})
+            if u.path == "/api/vlog/state":
+                P = json.loads(self._body().decode("utf-8"))
+                with State.lock:
+                    State.vlogP = P
+                    State.rev = hashlib.md5(json.dumps(P, sort_keys=True).encode()).hexdigest()[:12]
+                return self._json({"ok": True, "rev": State.rev})
+            if u.path == "/api/track":
+                from .track import run as track_run
+                logs = []
+                tr = track_run(State.root, sigma=float(q.get("sigma", ["0.8"])[0]), log=logs.append)
+                with State.lock:
+                    State.R = None
+                return self._json({"ok": True, "log": logs, "frames": len(tr["frames"]), "min_inliers": tr["min_inliers"]})
+            if u.path == "/api/mask":
+                from .mask import make
+                logs = []
+                reg = [float(v) for v in q["region"][0].split(",")] if q.get("region") else None
+                rel = make(State.root, q.get("mode", ["sky"])[0], q.get("id", [None])[0], None,
+                           float(q.get("thresh", ["0.72"])[0]), reg, log=logs.append)
+                with State.lock:
+                    State.R = None
+                return self._json({"ok": True, "src": rel, "log": logs[-3:]})
             if u.path == "/api/upload":
                 dst = inside(q["path"][0])
                 if os.path.splitext(dst)[1].lower() not in MEDIA:

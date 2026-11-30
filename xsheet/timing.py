@@ -33,7 +33,8 @@ def mouth(P, cid, t):
 
 def face_key(P, cid, t):
     m, talking = mouth(P, cid, t)
-    if not talking and any(b["char"] == cid and b["t"] <= t < b["t"] + b.get("frames", 2) / P["fps"] for b in P["blinks"]):
+    blink_talk = bool((P["characters"].get(cid, {}).get("blink_auto") or {}).get("talking"))
+    if (blink_talk or not talking) and any(b["char"] == cid and b["t"] <= t < b["t"] + b.get("frames", 2) / P["fps"] for b in P["blinks"]):
         return "blink"
     return m
 
@@ -82,12 +83,67 @@ def char_state(P, cid, t, td):
     if not faces.get("default"):
         return None                                   # no face set: only visible while a clip plays
     fc = active_clip(P, cid, td, "face")
-    fs = faces.get(fc["face"]) if fc else None
+    fname = face_cycle(C, fc["face"], t) if fc else None
+    fs = faces.get(fname) if fc else None
     fs = fs or faces["default"]
-    m = face_key(P, cid, td)
+    m = face_key(P, cid, t if mouth_realtime(P) else td)
     cel = fs.get(m) or fs.get("closed") or faces["default"].get(m) or faces["default"].get("closed")
     return {"cel": cel, "align": "topleft", "off": (0.0, 0.0), "flip": False, "bob": 0, "breath": True,
-            "action": None, "face": fc["face"] if fc else "default", "frame": 0, "sy": squash(C, t)}
+            "action": None, "face": fc["face"] if fc else "default", "frame": 0, "sy": squash(C, t), "mouth": m}
+
+
+def mouth_realtime(P):
+    """lipsync.rate (e.g. 30): mouths change on the real clock, not on the 12 fps drawing grid"""
+    return bool((P.get("lipsync") or {}).get("rate"))
+
+
+def face_cycle(C, name, t):
+    """"face_cycle": {"wave": {"sets": ["wave", "wave_a", "wave", "wave_b"], "hold": 4, "rate": 30}} — a face set
+    that loops through drawings (a waving hand) while keeping lip-sync: each set has its own mouths."""
+    cy = (C.get("face_cycle") or {}).get(name)
+    if not cy or not cy.get("sets"):
+        return name
+    k = int(t * float(cy.get("rate", 30)) / max(1, int(cy.get("hold", 4))))
+    return cy["sets"][k % len(cy["sets"])]
+
+
+def idle_pose(P, cid, t):
+    """30 fps 'acting' on top of the drawing (export renderer): weight shift sway, voice-accent squash + the nod,
+    a bounce when the pose changes.  -> (deg, dx, sy) about the pivot, or None.
+    "idle": {"sway_deg": 1.2, "sway_px": 4, "period": 4.2, "pivot_y": 830, "accent": 0.022, "pose_bounce": 0.035}"""
+    C = P["characters"][cid]; I = C.get("idle")
+    if not I:
+        return None
+    per = float(I.get("period", 4.2)); w = 2 * math.pi * t / per
+    deg = float(I.get("sway_deg", 1.2)) * math.sin(w)
+    dx = float(I.get("sway_px", 4)) * math.sin(w * 0.5 + 0.7)
+    sy = 1.0
+    acc = float(I.get("accent", 0.0))
+    if acc and C.get("nod"):
+        for te in nod_events(P, cid):
+            if te <= t < te + 0.36:
+                sy *= M.keys([[0.0, 1.0], [0.1, 1 + acc, "out"], [0.22, 1 - acc * 0.36, "inOut"], [0.36, 1.0, "inOut"]], t - te, 1.0)
+                break
+            if te > t:
+                break
+    pb = float(I.get("pose_bounce", 0.0))
+    if pb:
+        for c in P["clips"]:
+            if c.get("char") == cid and "face" in c and c["t0"] > 0.05 and c["t0"] <= t < c["t0"] + 0.18:
+                sy *= M.keys([[0.0, 1 - pb, "out"], [0.08, 1 + pb * 0.45, "inOut"], [0.18, 1.0, "inOut"]], t - c["t0"], 1.0)
+                break
+    return deg, dx, sy
+
+
+def prev_face(P, cid, t, frames, out_fps):
+    """the face set shown just before a pose change at most `frames` output frames ago -> (name, alpha) or None"""
+    for c in P["clips"]:
+        if c.get("char") == cid and "face" in c and c["t0"] <= t < c["t0"] + frames / out_fps:
+            before = [d for d in P["clips"] if d.get("char") == cid and "face" in d and d["t0"] < c["t0"] - 1e-6 and d["t1"] >= c["t0"] - 1e-6]
+            if before and before[-1]["face"] != c["face"]:
+                k = int((t - c["t0"]) * out_fps + 1e-6)
+                return before[-1]["face"], 1.0 - (k + 1) / (frames + 1)
+    return None
 
 
 def move_offset(clip, t):
@@ -107,6 +163,49 @@ def squash(C, t):
     """Character squash & stretch: "squash": [[t, sy], [t, sy, ease], ...]  (sy < 1 squashed, > 1 stretched;
     the width follows as 1 / sy).  1.0 when there is no track."""
     return M.keys(C.get("squash"), t, 1.0)
+
+
+_NODS = {}
+
+
+def nod_events(P, cid):
+    """Accent moments of a character's speech: the start of each line and each mouth that opens wide after
+    a calmer stretch (min_gap s).  Cached per project object."""
+    key = (id(P), cid, len(P["dialogue"]), tuple(round(ln.get("t", 0), 3) for ln in P["dialogue"]))
+    if key not in _NODS:
+        N = P["characters"][cid].get("nod") or {}
+        gap = float(N.get("min_gap", 0.9)); ev = []
+        react = N.get("react_to") or []                 # listening: nod along while a partner speaks
+        dl = float(N.get("react_delay", 0.35))
+        for ln in P["dialogue"]:
+            if ln.get("char") in react:
+                d = float(ln.get("dur", 0))
+                ev += [ln["t"] + dl] + ([ln["t"] + d * 0.6] if d > 2.2 else [])
+                continue
+            if ln.get("char") != cid:
+                continue
+            last = -1e9
+            for rt, m in [[0.0, "start"]] + list(ln.get("cues", [])):
+                if (m in ("start", "open")) and rt - last >= gap:
+                    ev.append(ln["t"] + rt); last = rt
+        _NODS.clear() if len(_NODS) > 64 else None
+        _NODS[key] = sorted(ev)
+    return _NODS[key]
+
+
+def nod(P, cid, t):
+    """Small downward head-and-shoulders dip on speech accents ("nod": {"amp": 4, "dur": 0.36}) -> px (+ = down)."""
+    N = P["characters"][cid].get("nod")
+    if not N or not N.get("amp"):
+        return 0
+    dur = float(N.get("dur", 0.36)); amp = float(N["amp"])
+    for te in nod_events(P, cid):
+        if te <= t < te + dur:
+            p = (t - te) / dur
+            return round(amp * math.sin(math.pi * p) * (1 - 0.35 * p))
+        if te > t:
+            break
+    return 0
 
 
 def breath(C, t):
