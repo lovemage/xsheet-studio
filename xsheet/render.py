@@ -6,12 +6,19 @@
     python -m xsheet render examples/milk-tea --preview 3.5 20  # just these timestamps -> out/preview_*.png
 
 Layers: background -> characters / props / occluders by z -> light pass (grade, dapple, lamps, haze,
-vignette) -> rain -> camera crop -> subtitles.  editor/js/stage.js mirrors this file."""
+vignette) -> rain -> camera crop -> subtitles.  editor/js/stage.js mirrors this file.
+
+Vlog mode (v2): when a project uses a video plate, `track`, `masks`, `texts`, `relight`, a character `shadow` or
+`track_bind`, frames are built by Renderer.layers(): plate -> every item on its own full-frame layer by z
+(texts, plate masks, character shadow + character, props, occluders), camera-tracked and relit -> the same
+post chain.  The same layer list drives the 3D exploded render (--explode) and alpha export (--alpha).
+Projects without any of these fields render through the original path, pixel for pixel."""
 import json, math, os, shutil, subprocess, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
 
 from . import project as prj, timing as T, motion as M
+from . import plate as PL, track as TK, relight as RL, live as LV
 from .prng import mulberry32
 
 
@@ -112,16 +119,21 @@ def active_smear(obj, t):
 
 
 class Renderer:
-    def __init__(self, project_dir, variants=None):
+    def __init__(self, project_dir, variants=None, P=None):
         self.dir = os.path.abspath(project_dir)
-        self.P = P = prj.load(self.dir)
+        self.P = P = prj.load(self.dir) if P is None else prj.normalize(json.loads(json.dumps(P)))
         if variants:
             prj.apply_variants(P, self.dir, variants)
         self.W, self.H = P["size"]; self.fps = P["fps"]
         self.out_fps = 30                  # output frame rate; render() sets it.  Shake/smear/tremor run on it.
         self.cache = {}
         self.fx = T.fx_events(P)
+        self.alpha_out = False; self.grid = None
+        self.plate = PL.open_plate(self.dir, P)
+        self.vlog = is_vlog(P)
         self._bg(); self._light_tex(); self._rain_tex()
+        if self.vlog:
+            self._vlog_setup()
         fonts = [P["subtitles"].get("font"), r"C:\Windows\Fonts\msjhbd.ttc", r"C:\Windows\Fonts\msjh.ttc",
                  "/System/Library/Fonts/PingFang.ttc", "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
                  "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc"]
@@ -145,6 +157,16 @@ class Renderer:
             self.cache[key] = (im, bbox_anchor(im))
         return self.cache[key]
 
+    def live(self, cid):
+        """the Live engine of a character with "live" set (xsheet/live.py), or None"""
+        C = self.P["characters"][cid]
+        if not LV.enabled(C):
+            return None
+        key = ("live", cid)
+        if key not in self.cache:
+            self.cache[key] = LV.Live(self, cid)
+        return self.cache[key]
+
     def cel(self, cid, name):
         C = self.P["characters"][cid]
         return self.sprite(C["cels"][name], C["scale"])
@@ -162,8 +184,12 @@ class Renderer:
     def _bg(self):
         W, H = self.W, self.H
         bg = self.P.get("background")
-        self.bg = (Image.open(self.path(bg)).convert("RGBA").resize((W, H), Image.LANCZOS) if bg and os.path.exists(self.path(bg))
-                   else Image.new("RGBA", (W, H), (40, 44, 52, 255)))
+        if self.plate is not None:                    # video plate: frame 0 stands in for still-image users
+            self.bg = self.plate.frame(0).convert("RGBA")
+        else:
+            bg = bg if isinstance(bg, str) else None
+            self.bg = (Image.open(self.path(bg)).convert("RGBA").resize((W, H), Image.LANCZOS) if bg and os.path.exists(self.path(bg))
+                       else Image.new("RGBA", (W, H), (40, 44, 52, 255)))
         self.occ = {}
         for o in self.P["occluders"]:
             m = Image.new("L", (W, H), 0)
@@ -548,12 +574,19 @@ class Renderer:
             return
         f.alpha_composite(im, (max(x, 0), max(y, 0)), (max(0, -x), max(0, -y)))
 
-    def draw_char(self, f, cid, t, td):
+    def draw_char(self, f, cid, t, td, cel_override=None):
         C = self.P["characters"][cid]
         s = T.char_state(self.P, cid, t, td)
+        if s and cel_override and cel_override in C["cels"]:
+            s = {**s, "cel": cel_override}
         if not s or s["cel"] not in C["cels"] or not os.path.exists(self.path(C["cels"][s["cel"]])):
             return
         im, (sax, say) = self.cel(cid, s["cel"])
+        lv = self.live(cid) if s.get("action") is None and not s["flip"] else None
+        if lv and not cel_override:                   # live: morphed mouth / eyes on the closed drawing of this pose
+            fim = lv.face(lv.face_set(t, td), t)
+            if fim is not None and fim.size == im.size:
+                im = fim
         if s["align"] in ("average", "each"):
             bim, (bax, bay) = self.cel(cid, T.base_cel(C))
             if s["align"] == "average":
@@ -561,7 +594,7 @@ class Renderer:
             px = round(C["x"] + bax + s["off"][0] - sax); py = round(C["y"] + bay + s["off"][1] - say)
         else:
             px = round(C["x"] + s["off"][0]); py = round(C["y"] + s["off"][1])
-        py += (T.breath(C, t) if s["breath"] else 0) - s["bob"]
+        py += (T.breath(C, t) if s["breath"] else 0) - s["bob"] + (0 if lv else T.nod(self.P, cid, t))   # live: the nod is head-only
         if s["flip"]:
             im = im.transpose(Image.FLIP_LEFT_RIGHT)
         hue = eval_hue(C, t)
@@ -572,6 +605,22 @@ class Renderer:
             anc = bbox_anchor(im) if s["flip"] else self.cel(cid, s["cel"])[1]
             im, sdx, sdy = squash_im(im, anc, sy, C.get("squash_area", True), C.get("squash_anchor", "bottom"))
             px = round(px + sdx); py = round(py + sdy)
+        if C.get("idle"):
+            xf = int((C["idle"] or {}).get("xfade", 2))
+            pf = T.prev_face(self.P, cid, t, xf, self.out_fps) if xf else None
+            if pf and not s["flip"]:                      # 2-frame dissolve from the previous pose: no teleporting arm
+                pname, pa = pf
+                fsets = C.get("faces") or {}
+                prev_cel = (fsets.get(pname) or {}).get(s.get("mouth") or "closed") or (fsets.get(pname) or {}).get("closed")
+                if prev_cel and prev_cel in C["cels"] and pa > 0:
+                    old, _ = self.cel(cid, prev_cel)
+                    lay = im.copy(); lay.alpha_composite(fade(old, pa)); im = lay
+        if lv:                                         # live: head moves while talking, hair on springs
+            im = lv.warp(im, s["cel"], t)
+        if C.get("idle"):
+            ip = T.idle_pose(self.P, cid, t)
+            if ip:
+                im, px, py = self.idle_im(im, px, py, C, ip)
         if C.get("clip_y") is not None:
             im = im.crop((0, 0, im.width, max(1, min(im.height, C["clip_y"] - py))))
         sm = active_smear(C, t)
@@ -584,6 +633,19 @@ class Renderer:
         if tr:
             return self.draw_tremble(f, im, px, py, tr, t)
         self.paste(f, im, px, py)
+
+    def idle_im(self, im, px, py, C, ip):
+        """rotate / stretch the drawing about its waist pivot (idle.pivot_y in drawing px), shift by dx"""
+        deg, dx, sy = ip
+        s = float(C.get("scale", 1.0))
+        pvx = bbox_anchor(im)[0]; pvy = float((C.get("idle") or {}).get("pivot_y", im.height / s * 0.55)) * s
+        if abs(sy - 1.0) > 1e-4:
+            h2 = max(1, round(im.height * sy)); im = im.resize((im.width, h2), Image.BICUBIC)
+            py += round(pvy * (1 - sy)); pvy *= sy
+        if abs(deg) > 0.02:
+            can, (cx, cy) = rotate_about(im, (pvx, pvy), deg)
+            return can, round(px + pvx - cx + dx), round(py + pvy - cy)
+        return im, round(px + dx), py
 
     def draw_tremble(self, f, im, px, py, tr, t):
         """Strain tremor: the body jitters 1–2 px on every output frame while everything above head_y (fraction
@@ -642,16 +704,20 @@ class Renderer:
         tw = max(max(b[2] - b[0] for b in boxes), (b2[2] - b2[0]) if b2 else 0)
         tot_all = tot + h2
         top = (H - self.P["subtitles"]["margin"] - tot_all) if y_center is None else int(y_center - tot_all / 2)
-        bx = (W - tw) / 2
+        cxs = self.P["subtitles"].get("cx") if y_center is None else None    # e.g. clear of a presenter window
+        cxs = float(cxs) if cxs is not None else W / 2
+        bx = cxs - tw / 2
         d.rounded_rectangle((bx - 34, top - 22, bx + tw + 34, top + tot_all + 26), 22, fill=(0, 0, 0, 165))
         col = tuple(self.P["characters"].get(ln["char"], {}).get("sub_color", [255, 255, 255]))
         for i, (l, b) in enumerate(zip(lines, boxes)):
-            d.text(((W - (b[2] - b[0])) / 2 - b[0], top + i * (lh + gap) - b[1]), l, font=font, fill=col)
+            d.text((cxs - (b[2] - b[0]) / 2 - b[0], top + i * (lh + gap) - b[1]), l, font=font, fill=col)
         if b2:
-            d.text(((W - (b2[2] - b2[0])) / 2 - b2[0], top + tot + 10 - b2[1]), text2, font=font2, fill=(235, 238, 245))
+            d.text((cxs - (b2[2] - b2[0]) / 2 - b2[0], top + tot + 10 - b2[1]), text2, font=font2, fill=(235, 238, 245))
 
     def frame(self, t, vertical=False):
-        P, W, H = self.P, self.W, self.H
+        if self.vlog or self.alpha_out:
+            return self._post(self.composite(self.layers(t)), t, vertical)
+        P = self.P
         td = T.draw_clock(P, t)
         f = self.water_ripple_bg(t)
         for _, kind, ref in self.items():
@@ -661,7 +727,18 @@ class Renderer:
                 f.alpha_composite(self.occ[ref])
             else:
                 self.draw_prop(f, P["props"][ref], t)
-        f = self.light_pass(f, t)
+        return self._post(f, t, vertical)
+
+    def _post(self, f, t, vertical=False):
+        """light pass -> speedlines -> rain -> ink fx -> camera (shake / zoom / 9:16 window) -> subtitles"""
+        P, W, H = self.P, self.W, self.H
+        keep_alpha = self.alpha_out
+        if keep_alpha:
+            al = f.getchannel("A")
+        if not (self.vlog and self.look_neutral):
+            f = self.light_pass(f, t)
+            if keep_alpha:
+                f.putalpha(al)
         sl = self.speedlines_layer(t)
         if sl:
             f.alpha_composite(sl)
@@ -671,6 +748,7 @@ class Renderer:
         fl = self.fx_layer(t)
         if fl:
             f.alpha_composite(fl)
+        out_mode = "RGBA" if keep_alpha else "RGB"
         # Camera shake on the impact frames only (motion.impact_shake: one offset per output frame, decaying)
         shx = shy = 0.0
         for k in P["camera"]:
@@ -685,7 +763,7 @@ class Renderer:
             if ln:
                 V = T.vertical(P)
                 self.subtitle_box(f, ln, VW, VH, y_center=VH * V["sub_y"], size=V["sub_size"], wrap=VW - 160)
-            return f.convert("RGB")
+            return f.convert(out_mode)
         z, cx, cy = T.camera(P, t)
         if z != 1.0 or abs(shx) > 0.1 or abs(shy) > 0.1:
             z_eff = max(z, 1.04 if (abs(shx) > 0.1 or abs(shy) > 0.1) else 1.0)
@@ -695,34 +773,329 @@ class Renderer:
         ln = T.subtitle(P, t) if P["subtitles"]["show"] else None
         if ln:
             self.subtitle_box(f, ln, W, H)
-        return f.convert("RGB")
+        return f.convert(out_mode)
+
+    # -------------------------------------------------------------- vlog mode (v2): layered frame
+    look_neutral = False
+
+    def _vlog_setup(self):
+        from .mask import MaskSource
+        from .text_layer import TextLayer
+        P = self.P
+        self.track = TK.Track.load(self.dir, P, self.plate)
+        self.masks = {m["id"]: MaskSource(self.dir, m, (self.W, self.H)) for m in P.get("masks", [])}
+        self.texts = {e["id"]: TextLayer(self.dir, e, (self.W, self.H)) for e in P.get("texts", [])}
+        self.rl = RL.spec(P)
+        self.relighter = RL.Relighter(self.rl, (self.W, self.H), self.noise) if RL.active(self.rl) else None
+        LG = P["look"]
+        self.look_neutral = (list(LG["golden_gain"]) == [1, 1, 1] and list(LG["dusk_gain"]) == [1, 1, 1]
+                             and not LG["dapple_amount"] and not (LG["lamps"] and LG["lamp_max"])
+                             and LG["saturation"] == 1.0 and not LG["haze"] and not LG["vignette"] and not LG.get("cctv"))
+
+    def plate_index(self, t):
+        return self.plate.index(t) if self.plate is not None else int(round(t * self.out_fps))
+
+    def track_m(self, obj, t):
+        b = TK.bind_of(obj)
+        if not b or getattr(self, "track", None) is None:
+            return None
+        return self.track.matrix(t, b)
+
+    def base_layer(self, t):
+        if self.alpha_out:
+            return Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0))
+        if self.plate is not None:
+            return self.plate.frame(t).convert("RGBA")
+        return self.drift_bg(self.water_ripple_bg(t), t)
+
+    def drift_bg(self, bg, t):
+        """"bg_drift": {"amp": [7, 3], "period": [6.7, 4.9], "zoom": 1.03} — a still background moves like a
+        handheld camera (smooth sum of sines); characters stay where they are."""
+        D = self.P.get("bg_drift")
+        if not D:
+            return bg
+        W, H = self.W, self.H
+        z = float(D.get("zoom", 1.03)); ax, ay = D.get("amp", [7, 3]); px, py = D.get("period", [6.7, 4.9])
+        dx = ax * (0.7 * math.sin(2 * math.pi * t / px) + 0.3 * math.sin(2 * math.pi * t / (px * 0.43) + 1.3))
+        dy = ay * (0.7 * math.sin(2 * math.pi * t / py + 0.6) + 0.3 * math.sin(2 * math.pi * t / (py * 0.51) + 2.1))
+        w, h = W / z, H / z
+        x0 = (W - w) / 2 + dx; y0 = (H - h) / 2 + dy
+        if D.get("src_hi") and getattr(self, "bg_hi", None) is None and os.path.exists(self.path(D["src_hi"])):
+            self.bg_hi = Image.open(self.path(D["src_hi"])).convert("RGB")      # sample the original: no softening
+        src = getattr(self, "bg_hi", None) or bg
+        k = src.width / W
+        return src.resize((W, H), Image.BICUBIC, box=(x0 * k, y0 * k, (x0 + w) * k, (y0 + h) * k)).convert("RGBA")
+
+    def vitems(self):
+        """(kind, ref) for everything drawn over the plate, sorted far -> near by z (ties keep list order)."""
+        P = self.P; it = []
+        it += [(C["z"], "char", cid) for cid, C in P["characters"].items() if not C.get("hidden")]
+        it += [(pr.get("z", 40), "prop", i) for i, pr in enumerate(P["props"]) if not pr.get("hidden")]
+        it += [(o.get("z", 20), "occ", o["id"]) for o in P["occluders"] if not o.get("hidden")]
+        it += [(e.get("z", 20), "text", e["id"]) for e in P.get("texts", []) if e.get("visible", True) and not e.get("hidden")]
+        it += [(m.get("z", 35), "mask", m["id"]) for m in P.get("masks", []) if m.get("visible", True) and not m.get("hidden")]
+        order = sorted(range(len(it)), key=lambda k: (it[k][0], k))
+        return [it[k] for k in order]
+
+    LABELS = {"base": "實拍原片 Plate", "text": "文字 Text", "mask": "實拍遮罩 Mask", "char": "角色 Character",
+              "shadow": "影子 Shadow", "prop": "道具 Prop", "occ": "遮擋 Occluder"}
+
+    def layers(self, t):
+        """-> [dict(key, kind, label, z, img = full-frame RGBA, mode 'normal' | 'multiply' (+ dark, rgb))]"""
+        P = self.P; td = T.draw_clock(P, t); W, H = self.W, self.H
+        idx = self.plate_index(t)
+        base = self.base_layer(t)
+        plate_rgb = self.plate.array(idx) if self.plate is not None else             (np.asarray(self.bg.convert("RGB")) if getattr(self, "bg", None) is not None else None)   # still bg relights too
+        out = [{"key": "bg", "kind": "base", "label": P.get("background_label") or self.LABELS["base"], "z": -1e9,
+                "img": base, "mode": "normal"}]
+        cut_src = self.plate.frame(t).convert("RGBA") if self.plate is not None else self.bg
+        for z, kind, ref in self.vitems():
+            if kind == "char":
+                C = P["characters"][ref]
+                lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                self.draw_char(lay, ref, t, td)
+                m = self.track_m(C, t)
+                if m is not None:
+                    lay = TK.warp_layer(lay, m)
+                S = RL.shadow_spec(C)
+                if S.get("enabled"):
+                    dark = RL.shadow_layer(lay, S, (W, H))
+                    if dark is not None:
+                        out.append({"key": "shadow:" + ref, "kind": "shadow", "z": z - 0.5,
+                                    "label": f"{self.LABELS['shadow']} · {C.get('name', ref)}",
+                                    "img": RL.shadow_as_layer(dark, S["rgb"]), "dark": dark, "rgb": S["rgb"], "mode": "multiply"})
+                if getattr(self, "relighter", None) is not None and C.get("relight", True):
+                    lay = self.relighter.apply(lay, plate_rgb, t, idx)
+                Fr = C.get("frame")
+                ring = None
+                ref_id = ref
+                if Fr and Fr.get("enabled", True):          # presenter window: backplate / clipped character / border
+                    from . import frame as FR
+                    out.append({"key": "frame:" + ref, "kind": "frame", "z": z - 0.6, "mode": "normal",
+                                "img": FR.backplate(Fr, (W, H), cut_src if not self.alpha_out else None),
+                                "label": f"外框 Frame · {C.get('name', ref)}"})
+                    pm = None
+                    if Fr.get("pop_ref"):                    # only what the gesture changed may leave the window
+                        ref_img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                        self.draw_char(ref_img, ref_id, t, td, cel_override=Fr["pop_ref"])
+                        if m is not None:
+                            ref_img = TK.warp_layer(ref_img, m)
+                        pm = FR.pop_from_reference(lay, ref_img)
+                    lay, pop = FR.clip_character(lay, Fr, C, (W, H), pop_mask=pm)
+                    ring = FR.border(Fr, (W, H), pop)
+                out.append({"key": "char:" + ref, "kind": "char", "z": z, "img": lay, "mode": "normal",
+                            "label": C.get("label") or f"{self.LABELS['char']} · {C.get('name', ref)}"})
+                if ring is not None:
+                    out.append({"key": "ring:" + ref, "kind": "frame", "z": z + 0.05, "img": ring, "mode": "normal",
+                                "label": f"框線 Border · {C.get('name', ref)}"})
+            elif kind == "text":
+                e = next(x for x in P["texts"] if x["id"] == ref)
+                lay = self.texts[ref].layer(t, self.grid)
+                if lay is None:
+                    continue
+                m = self.track_m(e, t)
+                if m is not None:
+                    lay = TK.warp_layer(lay, m)
+                out.append({"key": "text:" + ref, "kind": "text", "z": z, "img": lay, "mode": "normal",
+                            "label": e.get("label") or f"{self.LABELS['text']} · {e.get('text', ref)}"})
+            elif kind == "mask":
+                e = next(x for x in P["masks"] if x["id"] == ref)
+                ms = self.masks[ref]
+                al = ms.alpha(idx)
+                if al is None:
+                    continue
+                if not ms.per_frame:
+                    m = self.track_m(e, t)
+                    if m is not None:
+                        al = TK.warp_layer(al, m)
+                lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); lay.paste(cut_src, (0, 0), al)
+                out.append({"key": "mask:" + ref, "kind": "mask", "z": z, "img": lay, "mode": "normal",
+                            "label": e.get("label") or f"{self.LABELS['mask']} · {e.get('name', ref)}"})
+            elif kind == "occ":
+                o = next(x for x in P["occluders"] if x["id"] == ref)
+                mk = Image.new("L", (W, H), 0); ImageDraw.Draw(mk).polygon([tuple(q) for q in o["poly"]], fill=255)
+                m = self.track_m(o, t)
+                if m is not None:
+                    mk = TK.warp_layer(mk, m)
+                lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); lay.paste(cut_src, (0, 0), mk)
+                out.append({"key": "occ:" + ref, "kind": "occ", "z": z, "img": lay, "mode": "normal",
+                            "label": o.get("label") or f"{self.LABELS['occ']} · {o.get('name', ref)}"})
+            else:
+                pr = P["props"][ref]
+                lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+                self.draw_prop(lay, pr, t)
+                m = self.track_m(pr, t)
+                if m is not None:
+                    lay = TK.warp_layer(lay, m)
+                out.append({"key": "prop:" + str(pr.get("id", ref)), "kind": "prop", "z": z, "img": lay, "mode": "normal",
+                            "label": pr.get("label") or f"{self.LABELS['prop']} · {pr.get('name', pr.get('id'))}"})
+        return out
+
+    def composite(self, layers, hidden=()):
+        f = None
+        for L in layers:
+            skip = L["key"] in hidden or L["kind"] in hidden
+            if f is None:
+                f = Image.new("RGBA", (self.W, self.H), (0, 0, 0, 0 if self.alpha_out else 255)) if skip else L["img"].copy()
+                continue
+            if skip:
+                continue
+            if L["mode"] == "multiply" and not self.alpha_out:
+                f = RL.multiply_shadow(f, L["dark"], L["rgb"])
+            else:
+                f.alpha_composite(L["img"])
+        return f
+
+    # -------------------------------------------------------------- 3D exploded view (python, for video)
+    def explode_frame(self, t, e, orbit=(0.0, 0.0), labels=True, hidden=()):
+        """Every layer on its own plane, spread in depth and seen from the side (like the editor's 分解して見る).
+        e: 0 = the normal frame, 1 = fully apart.  orbit: extra (pitch, yaw) degrees."""
+        if e <= 1e-4:
+            return self.frame(t)
+        import cv2
+        W, H = self.W, self.H
+        Ls = [L for L in self.layers(t) if L["key"] not in hidden and L["kind"] not in hidden]
+        merged = []                                   # a presenter window = one plane (backplate + host + border)
+        for L in Ls:
+            owner = L["key"].split(":", 1)[-1]
+            if merged and merged[-1].get("_owner") == owner and L["kind"] in ("char", "frame") and merged[-1]["kind"] in ("frame", "char"):
+                img = merged[-1]["img"].copy(); img.alpha_composite(L["img"])
+                merged[-1] = {**merged[-1], "img": img, "label": L["label"] if L["kind"] == "char" else merged[-1]["label"]}
+                continue
+            merged.append({**L, "_owner": owner} if L["kind"] in ("frame", "char") else L)
+        Ls = merged
+        light = not (self.vlog and self.look_neutral)
+        n = len(Ls); f = 1.7 * W
+        yaw = math.radians(-32 * e + orbit[1]); pitch = math.radians(14 * e + orbit[0])
+        dist = f * (1 + 0.8 * e); gap = 0.22 * W * e
+        cy_, sy_ = math.cos(yaw), math.sin(yaw); cp, sp = math.cos(pitch), math.sin(pitch)
+
+        def proj(x, y, z):
+            X, Y, Z = x - W / 2, y - H / 2, z
+            X, Z = X * cy_ + Z * sy_, -X * sy_ + Z * cy_
+            Y, Z = Y * cp - Z * sp, Y * sp + Z * cp
+            Z = Z + dist
+            return (W / 2 + X * f / Z, H / 2 + Y * f / Z), Z
+        cv = np.zeros((H, W, 3), np.float32); cv[:] = np.array([17, 18, 22], np.float32) / 255
+        ink = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ink)
+        try:
+            lf = ImageFont.truetype(r"C:\Windows\Fonts\msjhbd.ttc", 30)
+        except Exception:
+            lf = self.font
+        planes = []
+        for i, L in enumerate(Ls):
+            z = ((n - 1) / 2 - i) * gap                      # first layer (plate) furthest away
+            pts = [proj(x, y, z)[0] for x, y in ((0, 0), (W, 0), (W, H), (0, H))]
+            planes.append((proj(W / 2, H / 2, z)[1], L, pts))
+        for depth, L, pts in sorted(planes, key=lambda q: -q[0]):
+            im = L["img"]
+            if L["kind"] == "base" and light:
+                im = self.light_pass(im, t)
+            a = np.asarray(im).astype(np.float32) / 255.0
+            Hm = cv2.getPerspectiveTransform(np.float32([[0, 0], [W, 0], [W, H], [0, H]]), np.float32(pts))
+            pm = a.copy(); pm[..., :3] *= pm[..., 3:4]
+            wpd = cv2.warpPerspective(pm, Hm, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+            glass = cv2.warpPerspective(np.ones((H, W), np.float32), Hm, (W, H), flags=cv2.INTER_LINEAR) * 0.07 * min(1.0, e * 2)
+            cv = cv * (1 - glass[..., None]) + np.array([0.75, 0.8, 0.95], np.float32) * glass[..., None]
+            cv = cv * (1 - wpd[..., 3:4]) + wpd[..., :3]
+            fa = int(200 * min(1.0, e * 2))
+            d.line([tuple(p) for p in pts] + [tuple(pts[0])], fill=(255, 200, 80, fa), width=2)
+            if labels and e > 0.25:
+                la = int(255 * min(1.0, (e - 0.25) * 2))
+                tx, ty = pts[0][0] + 10, pts[0][1] - 46
+                b = d.textbbox((tx, ty), L["label"], font=lf)
+                d.rounded_rectangle((b[0] - 10, b[1] - 6, b[2] + 10, b[3] + 6), 8, fill=(255, 190, 40, la))
+                d.text((tx, ty), L["label"], font=lf, fill=(20, 20, 20, la))
+        out = Image.fromarray((np.clip(cv, 0, 1) * 255).astype(np.uint8), "RGB").convert("RGBA")
+        out.alpha_composite(ink)
+        return out.convert("RGB")
 
 
-def render(project_dir, fps=30, preview=None, out_name=None, progress=print, variants=None, vertical=False):
+def is_vlog(P):
+    """True when the project uses any v2 (live-action) feature -> layered render path."""
+    if PL.bg_spec(P) or P.get("masks") or P.get("texts") or (P.get("track") or {}).get("src"):
+        return True
+    if RL.active(RL.spec(P)):
+        return True
+    for C in P.get("characters", {}).values():
+        if (C.get("shadow") or {}).get("enabled") or C.get("track_bind") or (C.get("frame") or {}).get("enabled", False) or                 (C.get("frame") and "enabled" not in C["frame"]):
+            return True
+    return any(pr.get("track_bind") for pr in P.get("props", [])) or any(o.get("track_bind") for o in P.get("occluders", []))
+
+
+def keyframed(spec, t):
+    """'0.6' or '0:0,1:1,4:1,5:0' (time:value pairs) -> value at t, smoothstep between keys."""
+    ks = [tuple(float(v) for v in k.split(":")) for k in str(spec).split(",")]
+    if len(ks[0]) == 1:
+        return ks[0][0]
+    if t <= ks[0][0]:
+        return ks[0][1]
+    for (t0, v0), (t1, v1) in zip(ks, ks[1:]):
+        if t0 <= t <= t1:
+            return v0 + (v1 - v0) * T.smooth((t - t0) / max(1e-6, t1 - t0))
+    return ks[-1][1]
+
+
+def render(project_dir, fps=30, preview=None, out_name=None, progress=print, variants=None, vertical=False,
+           explode=None, orbit=None, alpha=False, grid=False, hide=None, t0=None, t1=None, subs=True):
+    """explode: '0.8' or keyframes '0:0,1:1,4:1,5:0' (3D layer breakdown);  alpha: transparent background,
+    ProRes 4444 .mov (overlay the character on any footage);  grid: draw text perspective grids;
+    hide: layer keys / kinds left out (e.g. ['mask', 'shadow']) for before/after comparisons;
+    t0 / t1: render only part of the timeline."""
     R = Renderer(project_dir, variants)
     R.out_fps = fps
+    R.alpha_out = bool(alpha)
+    if not subs:
+        R.P["subtitles"]["show"] = False
+    if grid:
+        R.grid = {"alpha": 0.9}
+    hide = tuple(hide or ())
     out = os.path.join(R.dir, "out"); os.makedirs(out, exist_ok=True)
+    orb = tuple(float(v) for v in orbit.split(",")) if isinstance(orbit, str) else (orbit or (0.0, 0.0))
+
+    def one(t):
+        if explode is not None:
+            return R.explode_frame(t, keyframed(explode, t), orb, hidden=hide)
+        if hide and (R.vlog or R.alpha_out):
+            return R._post(R.composite(R.layers(t), hidden=hide), t, vertical)
+        return R.frame(t, vertical)
     if preview:
         paths = []
         for t in preview:
             tag9 = "_9x16" if vertical else ""
-            p = os.path.join(out, f"preview_{t:06.2f}{tag9}.png"); R.frame(t, vertical).save(p); paths.append(p)
+            tagx = "_explode" if explode is not None else ""
+            p = os.path.join(out, f"preview_{t:06.2f}{tag9}{tagx}.png"); one(t).save(p); paths.append(p)
         return paths
     v9 = "_9x16" if vertical else ""
-    fr = os.path.join(out, f"frames_{fps}fps{v9}")
+    # own frame folder per output: renders of the same project (normal / --grid / --hide / variants) never share it
+    stem = os.path.splitext(out_name)[0] if out_name else ""
+    tagf = "".join(f"_{v}" for v in (variants or {}).values()) + ("_explode" if explode is not None else "") +         "".join(f"_no-{h.replace(':', '-')}" for h in (hide or ())) + ("_alpha" if alpha else "") + ("_grid" if grid else "") + ("" if subs else "_nosub")
+    fr = os.path.join(out, f"frames_{fps}fps{v9}" + (f"_{stem}" if stem else tagf))
     shutil.rmtree(fr, ignore_errors=True); os.makedirs(fr)
-    n = int(math.ceil(R.P["duration"] * fps))
+    ta = float(t0 or 0.0); tb = float(t1 if t1 is not None else R.P["duration"])
+    n = int(math.ceil((tb - ta) * fps - 1e-6))
     for i in range(n):
-        R.frame(i / fps, vertical).save(os.path.join(fr, f"{i:05d}.png"), compress_level=1)
+        one(ta + i / fps).save(os.path.join(fr, f"{i:05d}.png"), compress_level=1)
         if i % 30 == 0:
             progress(f"frame {i}/{n}")
     progress(f"frame {n}/{n}")
+    if R.plate is not None:
+        R.plate.close()
+    cut = ["-ss", f"{ta}", "-t", f"{tb - ta}"] if (ta > 0 or tb < R.P["duration"]) else []
     from .audio import mix
     wav = mix(R.dir, P=R.P)
     tag = "".join(f"_{v}" for v in (variants or {}).values())
+    tag += "_explode" if explode is not None else ""
+    tag += "".join(f"_no-{h.replace(':', '-')}" for h in hide)
+    if alpha:
+        mov = os.path.join(out, (out_name or f"{os.path.basename(R.dir)}{tag}_{fps}fps{v9}_alpha").rsplit(".", 1)[0] + ".mov")
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(fps), "-i", os.path.join(fr, "%05d.png"),
+                        *cut, "-i", wav, "-c:v", "prores_ks", "-profile:v", "4444",
+                        "-pix_fmt", "yuva444p10le", "-c:a", "pcm_s16le", "-shortest", mov], check=True)
+        progress(mov)
+        return mov
     mp4 = os.path.join(out, out_name or f"{os.path.basename(R.dir)}{tag}_{fps}fps{v9}.mp4")
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-framerate", str(fps), "-i", os.path.join(fr, "%05d.png"),
-                    "-i", wav, "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-pix_fmt", "yuv420p",
-                    "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", mp4], check=True)
+                    *cut, "-i", wav, "-c:v", "libx264", "-preset", "slow", "-crf", "14", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", mp4], check=True)
     progress(mp4)
     return mp4

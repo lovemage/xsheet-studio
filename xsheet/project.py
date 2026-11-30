@@ -14,7 +14,13 @@
       "dialogue":   [{id, char, text, audio, t, dur, cues}],        # cues: [[seconds from line start, mouth]]
       "blinks":     [{char, t, frames}],
       "camera":     [{t0, t1, zoom, cx, cy}],
-      "subtitles":  {show, size, margin}
+      "subtitles":  {show, size, margin},
+      # vlog mode (v2) — live-action plate + drawn character:
+      "background": {"type": "video", "src": "assets/plates/shot.mp4", "in": 0, "rate": 1, "audio_gain_db": -16},
+      "track":   {src, enabled, strength, ref},                     # python -m xsheet track
+      "relight": {mode, strength, light_wrap, rim_light, dapple, grain_match},
+      "masks":   [{id, src | poly, z, track_bind, feather}],        # python -m xsheet mask
+      "texts":   [{id, text, font, size, x, y, z, anim, reflection, perspective, track_bind}]
     }
 See docs/project-format.md for every field."""
 import copy, json, os
@@ -32,6 +38,8 @@ LOOK_DEFAULT = {
 }
 WEATHER_DEFAULT = {"rain": 0.0, "rain_wind": 0.2, "rain_speed": 1.0, "splash": 0.6,
                    "rain_rgb": [210, 220, 235], "rain_db": -30}
+# a live-action plate is already graded by the camera: no golden->dusk drift unless "look" asks for it
+PLATE_LOOK = {"preset": "plate", "golden_gain": [1, 1, 1], "dusk_gain": [1, 1, 1]}
 SUB_DEFAULT = {"show": True, "size": 54, "size2": 36, "margin": 60, "font": None}
 
 
@@ -43,11 +51,21 @@ def normalize(P):
     P.setdefault("format", FORMAT); P.setdefault("fps", 12); P.setdefault("size", [1920, 1080])
     P.setdefault("duration", 10.0); P.setdefault("background", None)
     P.setdefault("light", {"rgb": [255, 255, 255], "amount": 0.0})
-    P["look"] = {**copy.deepcopy(LOOK_DEFAULT), **P.get("look", {})}
+    bg = P.get("background")
+    video = isinstance(bg, dict) and bg.get("type") == "video"
+    if video:
+        bg.setdefault("in", 0.0); bg.setdefault("rate", 1.0); bg.setdefault("audio_gain_db", None)
+    look = P.get("look", {})
+    if video and look.get("preset", "dusk") == "dusk" and all(look.get(k, LOOK_DEFAULT[k]) == LOOK_DEFAULT[k]
+                                                            for k in ("golden_gain", "dusk_gain")):
+        look = {**look, **PLATE_LOOK}           # untouched default drift (e.g. from `xsheet new`): keep the plate as shot
+    P["look"] = {**copy.deepcopy(LOOK_DEFAULT), **(PLATE_LOOK if video else {}), **look}
     P["weather"] = {**WEATHER_DEFAULT, **P.get("weather", {})}
     P["subtitles"] = {**SUB_DEFAULT, **P.get("subtitles", {})}
-    for k in ("props", "occluders", "clips", "dialogue", "blinks", "camera"):
+    for k in ("props", "occluders", "clips", "dialogue", "blinks", "camera", "masks", "texts"):
         P.setdefault(k, [])
+    if P.get("track"):
+        P["track"] = {"enabled": True, "strength": 1.0, "ref": 0.0, **P["track"]}
     P.setdefault("effects", {})
     P["effects"].setdefault("speedlines", [])
     P.setdefault("characters", {})
@@ -182,10 +200,21 @@ def validate(project_dir, P=None):
     if dur <= 0:
         errors.append(f"duration must be > 0 (got {dur})")
     bg = P.get("background")
-    if bg:
+    if isinstance(bg, dict):
+        if bg.get("type") != "video":
+            errors.append(f"background object needs type 'video' (got {bg.get('type')!r})")
+        if not bg.get("src"):
+            errors.append("background video has no src")
+        else:
+            check_file(bg["src"], "background video")
+        if float(bg.get("in", 0)) < 0 or float(bg.get("rate", 1)) <= 0:
+            errors.append("background video: in must be >= 0 and rate > 0")
+    elif bg:
         check_file(bg, "background")
     else:
-        warnings.append("no background image set")
+        warnings.append("no background image set (fine for an --alpha overlay render)")
+    errors_v, warnings_v = validate_vlog(root, P)
+    errors += errors_v; warnings += warnings_v
 
     chars = P.get("characters") or {}
     if not chars:
@@ -248,6 +277,92 @@ def validate(project_dir, P=None):
 
     warnings += animation_lint(P)
     return {"ok": len(errors) == 0, "errors": errors, "warnings": warnings}
+
+
+def _convex(q):
+    s = [((q[(i + 1) % 4][0] - q[i][0]) * (q[(i + 2) % 4][1] - q[(i + 1) % 4][1]) -
+          (q[(i + 1) % 4][1] - q[i][1]) * (q[(i + 2) % 4][0] - q[(i + 1) % 4][0])) for i in range(4)]
+    return all(v > 0 for v in s) or all(v < 0 for v in s)
+
+
+def validate_vlog(root, P):
+    """Checks for the live-action (v2) fields: track, relight, masks, texts, shadows."""
+    errors, warnings = [], []
+    W, H = P.get("size", [1920, 1080])
+
+    def ex(rel):
+        return bool(rel) and os.path.exists(rel if os.path.isabs(rel) else os.path.join(root, rel))
+    T = P.get("track")
+    if T:
+        if not T.get("src"):
+            warnings.append("track has no src - run: python -m xsheet track <project>")
+        elif not ex(T["src"]):
+            warnings.append(f"track file missing: {T['src']} - run: python -m xsheet track <project>")
+        if not 0 <= float(T.get("strength", 1)) <= 1:
+            warnings.append(f"track.strength {T.get('strength')} outside 0..1")
+    binds = list((P.get("characters") or {}).values()) + list(P.get("masks", [])) + list(P.get("texts", []))
+    if any(o.get("track_bind") for o in binds) and not (T and T.get("src")):
+        warnings.append("some layers have track_bind but the project has no track")
+    R = P.get("relight") or {}
+    if R and R.get("mode", "off") not in ("off", "auto_plate"):
+        errors.append(f"relight.mode must be 'off' or 'auto_plate' (got {R.get('mode')!r})")
+    if R.get("mode") == "auto_plate" and not isinstance(P.get("background"), dict):
+        warnings.append("relight.mode auto_plate has no video plate to sample (character left as drawn)")
+    ids = set()
+    for i, m in enumerate(P.get("masks", [])):
+        mid = m.get("id")
+        if not mid:
+            errors.append(f"masks[{i}] has no id")
+        elif mid in ids:
+            errors.append(f"duplicate mask id '{mid}'")
+        ids.add(mid)
+        if not m.get("src") and not m.get("poly"):
+            errors.append(f"mask '{mid}' needs src (PNG / folder of PNGs) or poly")
+        if m.get("src"):
+            full = os.path.join(root, m["src"])
+            if not os.path.exists(full):
+                errors.append(f"missing file for mask '{mid}': {m['src']}")
+            elif os.path.isfile(full):
+                try:
+                    from PIL import Image
+                    with Image.open(full) as im:
+                        if im.size != (W, H):
+                            warnings.append(f"mask '{mid}' is {im.size[0]}x{im.size[1]}, project is {W}x{H} (it will be stretched)")
+                except Exception as e:
+                    errors.append(f"mask '{mid}' unreadable: {e}")
+            elif not any(f.endswith(".png") for f in os.listdir(full)):
+                errors.append(f"mask '{mid}' folder has no PNG frames: {m['src']}")
+        if float(m.get("feather", 0)) < 0:
+            errors.append(f"mask '{mid}' feather must be >= 0")
+    ids = set()
+    for i, e in enumerate(P.get("texts", [])):
+        tid = e.get("id")
+        if not tid:
+            errors.append(f"texts[{i}] has no id")
+        elif tid in ids:
+            errors.append(f"duplicate text id '{tid}'")
+        ids.add(tid)
+        if e.get("font") and not ex(e["font"]):
+            warnings.append(f"text '{tid}' font not found: {e['font']} (falls back to a system font)")
+        q = e.get("perspective")
+        if q is not None:
+            ok = isinstance(q, list) and len(q) == 4 and all(isinstance(p, (list, tuple)) and len(p) == 2 for p in q)
+            if not ok:
+                errors.append(f"text '{tid}' perspective must be 4 points [[x, y], ...] (TL, TR, BR, BL)")
+            elif not _convex(q):
+                errors.append(f"text '{tid}' perspective quad is not convex (order must be TL, TR, BR, BL)")
+        rf = e.get("reflection")
+        if rf and not 0 < float(rf.get("water_y", H / 2)) < H:
+            errors.append(f"text '{tid}' reflection.water_y outside the frame")
+        if e.get("t_out") is not None and float(e["t_out"]) <= float(e.get("t_in", 0)):
+            errors.append(f"text '{tid}' t_out <= t_in")
+        if (e.get("anim") or {}).get("in") not in (None, "fade", "fade_slide_up", "typewriter", "reveal", "none"):
+            warnings.append(f"text '{tid}' unknown anim.in {(e.get('anim') or {}).get('in')!r}")
+    for cid, C in (P.get("characters") or {}).items():
+        S = C.get("shadow") or {}
+        if S.get("enabled") and not 0 < float(S.get("scale_y", 0.26)) <= 1.5:
+            warnings.append(f"character '{cid}' shadow.scale_y {S.get('scale_y')} looks wrong (0.15-0.5 typical)")
+    return errors, warnings
 
 
 def animation_lint(P):

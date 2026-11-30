@@ -15,7 +15,8 @@ export function mouth(P, cid, t) {
 }
 export function faceKey(P, cid, t) {
   const [m, talking] = mouth(P, cid, t);
-  if (!talking && P.blinks.some((b) => b.char === cid && b.t <= t && t < b.t + (b.frames || 2) / P.fps)) return "blink";
+  const blinkTalk = !!((P.characters[cid] || {}).blink_auto || {}).talking;
+  if ((blinkTalk || !talking) && P.blinks.some((b) => b.char === cid && b.t <= t && t < b.t + (b.frames || 2) / P.fps)) return "blink";
   return m;
 }
 export function activeClip(P, cid, td, kind) {
@@ -46,9 +47,43 @@ export function charState(P, cid, t, td) {
   }
   const faces = C.faces || {};
   if (!faces.default || !Object.keys(faces.default).length) return null;
-  const fc = activeClip(P, cid, td, "face"), fs = (fc && faces[fc.face]) || faces.default, m = faceKey(P, cid, td);
+  const fc = activeClip(P, cid, td, "face"), fs = (fc && faces[faceCycle(C, fc.face, t)]) || faces.default;
+  const m = faceKey(P, cid, (P.lipsync || {}).rate ? t : td);
   const cel = fs[m] || fs.closed || faces.default[m] || faces.default.closed;
   return { cel, align: "topleft", off: [0, 0], flip: false, bob: 0, breath: true, action: null, face: fc ? fc.face : "default", mouth: m, frame: 0, clip: fc, sy: squash(C, t) };
+}
+/* speech-accent nod (timing.py nod_events / nod) */
+const NODS = new Map();
+export function nodEvents(P, cid) {
+  const key = cid + "|" + P.dialogue.length + "|" + P.dialogue.map((l) => l.t).join(",");
+  let ev = NODS.get(key);
+  if (!ev) {
+    const N = P.characters[cid].nod || {}, gap = N.min_gap ?? 0.9; ev = [];
+    const react = N.react_to || [], dl = N.react_delay ?? 0.35;
+    for (const ln of P.dialogue) {
+      if (react.includes(ln.char)) { ev.push(ln.t + dl); if ((ln.dur || 0) > 2.2) ev.push(ln.t + ln.dur * 0.6); continue; }
+      if (ln.char !== cid) continue;
+      let last = -1e9;
+      for (const [rt, m] of [[0, "start"], ...(ln.cues || [])]) if ((m === "start" || m === "open") && rt - last >= gap) { ev.push(ln.t + rt); last = rt; }
+    }
+    ev.sort((a, b) => a - b); if (NODS.size > 64) NODS.clear(); NODS.set(key, ev);
+  }
+  return ev;
+}
+export function nod(P, cid, t) {
+  const N = P.characters[cid].nod; if (!N || !N.amp) return 0;
+  const dur = N.dur ?? 0.36;
+  for (const te of nodEvents(P, cid)) {
+    if (te <= t && t < te + dur) { const p = (t - te) / dur; return pyround(N.amp * Math.sin(Math.PI * p) * (1 - 0.35 * p)); }
+    if (te > t) break;
+  }
+  return 0;
+}
+/* face_cycle (timing.py): a face set that loops through drawings, each with its own mouths */
+export function faceCycle(C, name, t) {
+  const cy = (C.face_cycle || {})[name]; if (!cy || !cy.sets || !cy.sets.length) return name;
+  const k = Math.floor(t * (cy.rate ?? 30) / Math.max(1, cy.hold ?? 4));
+  return cy.sets[k % cy.sets.length];
 }
 export function breath(C, t) {
   const b = C.breath; if (!b || !b.amp) return 0;
@@ -86,16 +121,75 @@ export function sfxEvents(P) {
   return out.sort((a, b) => a[0] - b[0]);
 }
 
+export const isVideoBg = (P) => !!(P.background && typeof P.background === "object" && P.background.type === "video");
+const PLATE_LOOK = { preset: "plate", golden_gain: [1, 1, 1], dusk_gain: [1, 1, 1] };
+
+/* vlog mode: same test as render.is_vlog -> layers from the server, track on characters */
+export function isVlog(P) {
+  if (isVideoBg(P) || (P.masks || []).length || (P.texts || []).length || (P.track && P.track.src)) return true;
+  const R = P.relight || {};
+  if ((R.mode && R.mode !== "off") || R.light_wrap || R.rim_light || R.dapple || R.grain_match) return true;
+  return Object.values(P.characters || {}).some((C) => (C.shadow && C.shadow.enabled) || C.track_bind)
+    || (P.props || []).some((p) => p.track_bind) || (P.occluders || []).some((o) => o.track_bind);
+}
+
+/* camera track (port of xsheet/track.py Track.params / compose / decompose) */
+export function trackCompose([dx, dy, s, rot], c) {
+  const r = rot * Math.PI / 180, a = s * Math.cos(r), b = s * Math.sin(r), [cx, cy] = c;
+  return [a, -b, cx + dx - (a * cx - b * cy), b, a, cy + dy - (b * cx + a * cy)];   // [m00 m01 m02 m10 m11 m12]
+}
+function mul(A, B) {   // 2x3 * 2x3 (affine)
+  return [A[0] * B[0] + A[1] * B[3], A[0] * B[1] + A[1] * B[4], A[0] * B[2] + A[1] * B[5] + A[2],
+          A[3] * B[0] + A[4] * B[3], A[3] * B[1] + A[4] * B[4], A[3] * B[2] + A[4] * B[5] + A[5]];
+}
+function inv(A) {
+  const d = A[0] * A[4] - A[1] * A[3];
+  return [A[4] / d, -A[1] / d, (A[1] * A[5] - A[4] * A[2]) / d, -A[3] / d, A[0] / d, (A[3] * A[2] - A[0] * A[5]) / d];
+}
+function decompose(M, [cx, cy]) {
+  const s = Math.hypot(M[0], M[3]), r = Math.atan2(M[3], M[0]) * 180 / Math.PI;
+  return [M[0] * cx + M[1] * cy + M[2] - cx, M[3] * cx + M[4] * cy + M[5] - cy, s, r];
+}
+function gaussSmooth(v, sigma) {
+  if (sigma <= 0 || v.length < 3) return v.slice();
+  const r = Math.ceil(sigma * 3), k = []; let sum = 0;
+  for (let i = -r; i <= r; i++) { const w = Math.exp(-0.5 * (i / sigma) ** 2); k.push(w); sum += w; }
+  return v.map((_, i) => { let a = 0; for (let j = -r; j <= r; j++) a += v[clamp(i + j, 0, v.length - 1)] * k[j + r]; return a / sum; });
+}
+/* -> 2x3 matrix [a b c d e f] (x' = a x + b y + c, y' = d x + e y + f) or null; idx = plate frame index */
+export function trackMatrix(P, TR, bind, idx, refIdx) {
+  const T = P.track; if (!TR || !T || T.enabled === false || !bind) return null;
+  const n = TR.frames.length, c = [TR.size[0] / 2, TR.size[1] / 2], at = (i) => TR.frames[clamp(i, 0, n - 1)], st = T.strength ?? 1;
+  let p;
+  if (bind === "shake") {
+    if (!TR._slow || TR._slowSig !== (T.shake_sigma ?? 0.12)) { TR._slowSig = T.shake_sigma ?? 0.12; const sig = (T.shake_sigma ?? TR.shake_sigma ?? 0.12) * TR.fps; const cols = [0, 1, 2, 3].map((j) => gaussSmooth(TR.frames.map((f) => f[j]), sig)); TR._slow = TR.frames.map((_, i) => cols.map((col) => col[i])); }
+    p = decompose(mul(trackCompose(at(idx), c), inv(trackCompose(TR._slow[clamp(idx, 0, n - 1)], c))), c);
+    p = [p[0] * st, p[1] * st, p[2] ** st, p[3] * st];
+  } else {
+    const k = st * (bind === true ? 1 : +bind);
+    p = decompose(mul(trackCompose(at(idx), c), inv(trackCompose(at(refIdx), c))), c);
+    p = [p[0] * k, p[1] * k, p[2] ** k, p[3] * k];
+  }
+  return trackCompose(p, c);
+}
+
 /* fill in defaults like xsheet/project.py normalize() */
 export function normalize(P) {
   const LOOK = { preset: "dusk", golden_gain: [1.05, 1.0, 0.92], dusk_gain: [0.8, 0.82, 0.96], sun_rgb: [255, 196, 130], dapple_amount: 0,
     dapple_box: [0, 0, 960, 1080], lamp_rgb: [255, 190, 120], lamp_min: 0, lamp_max: 0, lamps: [], saturation: 1, haze: 0,
     haze_rgb: [175, 182, 195], vignette: 0 };
   P.fps ??= 12; P.size ??= [1920, 1080]; P.duration ??= 10; P.light ??= { rgb: [255, 255, 255], amount: 0 };
-  P.look = { ...LOOK, ...(P.look || {}) };
+  const video = isVideoBg(P);
+  if (video) { P.background.in ??= 0; P.background.rate ??= 1; P.background.audio_gain_db ??= null; }
+  let look = P.look || {};
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  if (video && (look.preset ?? "dusk") === "dusk" && same(look.golden_gain ?? LOOK.golden_gain, LOOK.golden_gain) && same(look.dusk_gain ?? LOOK.dusk_gain, LOOK.dusk_gain))
+    look = { ...look, ...PLATE_LOOK };        // untouched default drift: keep the plate as shot (project.py)
+  P.look = { ...LOOK, ...(video ? PLATE_LOOK : {}), ...look };
   P.weather = { rain: 0, rain_wind: 0.2, rain_speed: 1, splash: 0.6, rain_rgb: [210, 220, 235], rain_db: -30, ...(P.weather || {}) };
   P.subtitles = { show: true, size: 54, margin: 60, font: null, ...(P.subtitles || {}) };
-  for (const k of ["props", "occluders", "clips", "dialogue", "blinks", "camera"]) P[k] ??= [];
+  for (const k of ["props", "occluders", "clips", "dialogue", "blinks", "camera", "masks", "texts"]) P[k] ??= [];
+  if (P.track) P.track = { enabled: true, strength: 1, ref: 0, ...P.track };
   P.characters ??= {};
   for (const [cid, C] of Object.entries(P.characters)) {
     C.name ??= cid; C.x ??= 0; C.y ??= 0; C.scale ??= 1; C.z ??= 50; C.cels ??= {}; C.faces ??= {}; C.actions ??= {};

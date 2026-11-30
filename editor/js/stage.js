@@ -17,11 +17,79 @@ export function setupStage() {
   [W, H] = S.P.size; SC = Math.min(1, 1280 / W); PW = Math.round(W * SC); PH = Math.round(H * SC);
   view.width = isVertical() ? VPW : PW; view.height = isVertical() ? VPH : PH; VG.imageSmoothingQuality = "high";
   COMP = canvas(PW, PH, true); BG_KEY = null; NOISE = null; LT_KEY = ""; FLUT.clear(); OCC.clear();
+  VL.info = null; VL.track = null; VL.trackSrc = null; VL.imgs.clear(); VL.posted = "";
   buildRain(); resizeStage();
+}
+
+// ------------------------------------------------------------------ vlog mode: plate, server layers, track
+/* The plate frames and the text / mask / shadow layers are rendered by the Python server (/api/plate-frame,
+   /api/layer) so the preview is the export.  Characters are drawn here as usual and follow the camera track
+   (T.trackMatrix).  "Exact preview" (S.exact) shows the whole Python frame instead. */
+const VL = { info: null, infoKey: null, track: null, trackSrc: null, imgs: new Map(), posted: "", rev: "", posting: false };
+export const isVlog = () => T.isVlog(S.P);
+function vlogSync() {                       // post unsaved edits so server layers match the editor
+  if (VL.posting) return;
+  const snap = JSON.stringify(S.P); if (snap === VL.posted) return;
+  VL.posting = true;
+  fetch("/api/vlog/state", { method: "POST", body: snap }).then((r) => r.json()).then((j) => {
+    VL.posted = snap; VL.rev = j.rev; S.need = true; }).finally(() => { VL.posting = false; });
+}
+function plateInfo() {
+  const key = JSON.stringify(S.P.background);
+  if (VL.infoKey !== key) { VL.infoKey = key; VL.info = null; fetch("/api/plate-info").then((r) => r.json()).then((j) => { VL.info = j; S.need = true; }); }
+  return VL.info && VL.info.fps ? VL.info : null;
+}
+export function plateIndex(t) {
+  const I = plateInfo(); if (!I) return Math.round(t * 30);
+  const bg = S.P.background, src = (bg.in || 0) + Math.max(0, t) * (bg.rate || 1);
+  return clamp(Math.floor(src * I.fps + 1e-6), 0, I.n - 1);
+}
+function trackData() {
+  const T0 = S.P.track; const src = T0 && T0.src;
+  if (src !== VL.trackSrc) { VL.trackSrc = src; VL.track = null; if (src) fetch(url(src)).then((r) => r.json()).then((j) => { VL.track = j; S.need = true; }).catch(() => {}); }
+  return VL.track;
+}
+function charTrack(C, t) {
+  const b = C.track_bind; if (!b || !S.P.track) return null;
+  const TR = trackData(); if (!TR) return null;
+  return T.trackMatrix(S.P, TR, b, plateIndex(t), plateIndex(S.P.track.ref || 0));
+}
+/* server image cache: kept until replaced; the last good image is shown while the next one loads */
+function serverImage(key, src) {
+  let e = VL.imgs.get(key);
+  if (!e) { e = { src: null, img: null, loading: null }; VL.imgs.set(key, e); }
+  if (e.src !== src && e.loading !== src) {
+    e.loading = src; const im = new Image();
+    im.onload = () => { if (e.loading === src) { e.img = im; e.src = src; e.loading = null; S.need = true; } };
+    im.onerror = () => { if (e.loading === src) e.loading = null; };
+    im.src = src;
+  }
+  if (e.src !== src) S.need = true;
+  return e.img;
+}
+function plateFrame(t) {
+  const I = plateInfo(); if (!I) return null;
+  return serverImage("plate", `/api/plate-frame?i=${plateIndex(t)}&w=${PW}&k=${encodeURIComponent(VL.infoKey)}`);
+}
+function layerImage(key, t) {
+  if (!VL.rev) return null;
+  return serverImage("L:" + key, `/api/layer?key=${encodeURIComponent(key)}&t=${(Math.round(t * 30) / 30).toFixed(4)}&w=${PW}&rev=${VL.rev}`);
+}
+export function setExact(v) { S.exact = !!v; S.need = true; }
+/* render.py skips the light pass for a plate project whose look changes nothing */
+function neutralLook() {
+  const L = S.P.look, one = (a) => a.every((v) => v === 1);
+  return one(L.golden_gain) && one(L.dusk_gain) && !L.dapple_amount && !(L.lamps.length && L.lamp_max) && L.saturation === 1 && !L.haze && !L.vignette && !L.cctv;
 }
 
 // ------------------------------------------------------------------ background + occluders
 function background() {
+  if (T.isVideoBg(S.P)) {                     // live-action plate: current frame from the server
+    if (BG_KEY !== "__plate__") { BG_KEY = "__plate__"; BG = canvas(PW, PH); BG.ctx.fillStyle = "#282c34"; BG.ctx.fillRect(0, 0, PW, PH); OCC.clear(); }
+    const im = plateFrame(S.t); if (im) BG.ctx.drawImage(im, 0, 0, PW, PH);
+    OCC.clear();
+    return BG;
+  }
   const key = S.P.background || "";
   if (key !== BG_KEY) {
     BG_KEY = key; BG = canvas(PW, PH); BG.ctx.fillStyle = "#282c34"; BG.ctx.fillRect(0, 0, PW, PH); OCC.clear();
@@ -169,6 +237,8 @@ export function items() {
   for (const [cid, C] of Object.entries(P.characters)) it.push({ z: C.z, kind: "char", id: cid, key: "char:" + cid, name: dname(C) });
   P.props.forEach((pr, i) => it.push({ z: pr.z ?? 40, kind: "prop", i, id: pr.id, key: "prop:" + pr.id, name: pr.name || pr.id }));
   for (const o of P.occluders) it.push({ z: o.z ?? 20, kind: "occ", id: o.id, key: "occ:" + o.id, name: dname(o) });
+  for (const e of P.texts || []) if (e.visible !== false) it.push({ z: e.z ?? 20, kind: "text", id: e.id, key: "text:" + e.id, name: e.text || e.id });
+  for (const m of P.masks || []) if (m.visible !== false) it.push({ z: m.z ?? 35, kind: "mask", id: m.id, key: "mask:" + m.id, name: m.name || m.id });
   return it.map((e, k) => ({ ...e, k })).sort((a, b) => a.z - b.z || a.k - b.k);
 }
 function blit(g, sp, s, x, y, flip, tintMul, cropH) {
@@ -202,8 +272,23 @@ function drawChar(g, cid, t, td, hits) {
     }
     px = pyround(C.x + b.ax * s + st.off[0] - sax); py = pyround(C.y + b.ay * s + st.off[1] - say);
   } else { px = pyround(C.x + st.off[0]); py = pyround(C.y + st.off[1]); }
-  py += (st.breath ? T.breath(C, t) : 0) - st.bob;
+  py += (st.breath ? T.breath(C, t) : 0) - st.bob + T.nod(S.P, cid, t);
   const cropH = C.clip_y != null ? C.clip_y - py : null;
+  if (C.frame && C.frame.enabled !== false && VL.rev) {
+    // presenter window: backplate, the clipped character (pop-out hand, 30 fps acting) and the border come from
+    // the Python renderer so the preview matches the export exactly
+    for (const k of ["frame:", "char:", "ring:"]) {
+      if (S.hidden[k + cid] || (k === "char:" && S.hidden["char:" + cid])) continue;
+      const im = layerImage(k + cid, t); if (im) g.drawImage(im, 0, 0, PW, PH);
+    }
+    hits.push({ kind: "char", id: cid, sp, x: px, y: py, s, flip: st.flip, maxY: C.clip_y ?? 1e9, base: [px, py] });
+    return;
+  }
+  if (C.shadow && C.shadow.enabled && !S.hidden["shadow:" + cid]) {          // contact + cast shadow (server)
+    const sh = layerImage("shadow:" + cid, t); if (sh) g.drawImage(sh, 0, 0, PW, PH);
+  }
+  const TM = charTrack(C, t);
+  if (TM) { g.save(); g.transform(TM[0], TM[3], TM[1], TM[4], TM[2] * SC, TM[5] * SC); }
   if (!S.hidden["char:" + cid]) {
     const sy = st.sy ?? 1;
     if (Math.abs(sy - 1) >= 1e-3) {             // squash & stretch around the feet (sx = 1/sy), like render.py
@@ -213,11 +298,17 @@ function drawChar(g, cid, t, td, hits) {
       blit(g, sp, s, px, py, st.flip, 1, cropH); g.restore();
     } else blit(g, sp, s, px, py, st.flip, 1, cropH);
   }
-  hits.push({ kind: "char", id: cid, sp, x: px, y: py, s, flip: st.flip, maxY: C.clip_y ?? 1e9 });
+  if (TM) g.restore();
+  const hx = TM ? TM[0] * px + TM[1] * py + TM[2] : px, hy = TM ? TM[3] * px + TM[4] * py + TM[5] : py;
+  hits.push({ kind: "char", id: cid, sp, x: hx, y: hy, s: TM ? s * Math.hypot(TM[0], TM[3]) : s, flip: st.flip, maxY: C.clip_y ?? 1e9, base: [px, py] });
 }
 function drawItem(g, e, t, td, hits) {
   const P = S.P;
   if (e.kind === "char") return drawChar(g, e.id, t, td, hits);
+  if (e.kind === "text" || e.kind === "mask") {                               // rendered by the server
+    if (!S.hidden[e.key]) { const im = layerImage(e.key, t); if (im) g.drawImage(im, 0, 0, PW, PH); }
+    return;
+  }
   if (e.kind === "occ") { const o = P.occluders.find((x) => x.id === e.id); if (o && !S.hidden[e.key]) g.drawImage(occluder(o), 0, 0); return; }
   const pr = P.props[e.i]; if (!(t >= (pr.t_in ?? 0) && t < (pr.t_out ?? 1e9))) return;
   const sp = sprite(pr.src); if (!sp || sp.missing) return;
@@ -251,10 +342,15 @@ function drawSubs(g, t, scale) {
 // ------------------------------------------------------------------ frame
 export function renderStage() {
   const P = S.P, t = S.t, td = T.drawClock(P, t), its = items(), hits = [];
+  const vlog = isVlog(); if (vlog) vlogSync();
   if (S.explode <= 0) {
     const g = COMP.ctx; g.clearRect(0, 0, PW, PH); g.drawImage(background(), 0, 0);
     for (const e of its) drawItem(g, e, t, td, hits);
-    if (!S.hidden.light) g.putImageData(lightPass(g.getImageData(0, 0, PW, PH), t), 0, 0);
+    if (vlog && S.exact && VL.rev) {                                          // exact preview: the Python frame
+      const fr = serverImage("frame", `/api/frame?t=${(Math.round(t * 30) / 30).toFixed(4)}&w=${PW}&rev=${VL.rev}`);
+      if (fr) g.drawImage(fr, 0, 0, PW, PH);
+    }
+    if (!S.hidden.light && !(vlog && (S.exact || neutralLook()))) g.putImageData(lightPass(g.getImageData(0, 0, PW, PH), t), 0, 0);
     drawRain(g, t);
     if (isVertical()) {
       if (view.width !== VPW) { view.width = VPW; view.height = VPH; resizeStage(); }
@@ -322,7 +418,8 @@ function drawOverlay(hits, ow = PW, oh = PH) {
 // ------------------------------------------------------------------ exploded 3D view
 let RIG = [];
 function renderExploded(its, t, td, hits) {
-  const planes = [{ key: "bg", name: tr("背景", "Background") }, ...its.map((e) => ({ key: e.key, name: e.name, e })),
+  const vlog = isVlog(), planes = [{ key: "bg", name: T.isVideoBg(S.P) ? tr("① 實拍原片", "Live-action plate") : tr("背景", "Background") },
+    ...its.map((e) => ({ key: e.key, name: e.kind === "text" ? tr("文字 ", "Text ") + e.name : e.kind === "mask" ? tr("實拍遮罩 ", "Plate mask ") + e.name : e.name, e })),
     { key: "rain", name: tr("天氣（雨）", "Weather (rain)") }, { key: "light", name: tr("光線（程式）", "Light (code)") }, { key: "subs", name: tr("字幕", "Subtitles") }];
   const rig = $("#rig");
   if (RIG.map((r) => r.key).join() !== planes.map((p) => p.key).join()) {
@@ -341,7 +438,7 @@ function renderExploded(its, t, td, hits) {
     else if (p.key === "subs") drawSubs(g, t, SC);
     else if (p.key === "light") { if (!S.hidden.light) drawLightPlane(g, t); }
     else drawItem(g, p.e, t, td, hits);
-    if (p.key !== "light" && p.key !== "subs" && p.key !== "rain" && !S.hidden.light) g.putImageData(lightPass(g.getImageData(0, 0, PW, PH), t), 0, 0);
+    if (p.key !== "light" && p.key !== "subs" && p.key !== "rain" && !S.hidden.light && !(vlog && neutralLook())) g.putImageData(lightPass(g.getImageData(0, 0, PW, PH), t), 0, 0);
     r.el.style.transform = `translateZ(${(i - (n - 1) / 2) * e * sw * 0.1}px)`;
     r.el.style.display = S.hidden[p.key] ? "none" : "";
     r.lb.textContent = p.name; r.lb.style.opacity = clamp((e - 0.25) * 2, 0, 1); r.fr.style.opacity = clamp(e * 2, 0, 1);

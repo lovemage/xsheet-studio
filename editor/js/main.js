@@ -2,7 +2,7 @@
 import { S, on, emit, tr, changed, pushUndo, undo, redo, select } from "./state.js";
 import { $, clamp, el } from "./util.js";
 import { spriteAsync, pending } from "./assets.js";
-import { setupStage, renderStage, resizeStage, initPointer, setExplode } from "./stage.js";
+import { setupStage, renderStage, resizeStage, initPointer, setExplode, setExact } from "./stage.js";
 import { drawSheet, initSheet, resizeSheet, setView } from "./timeline.js";
 import { buildPanel, refreshFiles, syncPanel, loadVariants, showTab, applyVariantById } from "./panel.js";
 import { startAudio, stopAudio, preload, audioMissing, loadAudioFor, setMasterVolume } from "./audio.js";
@@ -260,10 +260,11 @@ applyLang(); wire(); initPointer(); initSheet(seek); setExplode(0);
 /* programmatic API for AI Agents, Playwright scripts, and automated testing */
 window.__xsheet = Object.assign(window.__xsheet || {}, {
   ready: false,
-  getState: () => ({ ready: !!window.__xsheet.ready, t: S.t, playing: S.playing, dirty: S.dirty, aspect: S.aspect, explode: S.explode, lang: S.lang, sel: S.sel, duration: S.P ? S.P.duration : 0 }),
+  getState: () => ({ ready: !!window.__xsheet.ready, t: S.t, playing: S.playing, dirty: S.dirty, aspect: S.aspect, explode: S.explode, exact: !!S.exact, lang: S.lang, sel: S.sel, duration: S.P ? S.P.duration : 0 }),
   getProject: () => (S.P ? JSON.parse(JSON.stringify(S.P)) : null),
   setProject: (next) => { pushUndo(); S.P = normalize(JSON.parse(JSON.stringify(next))); changed({ structure: true }); return true; },
-  seek, play, pause, select, showTab, setExplode,
+  seek, play, pause, select, showTab, setExplode, setExact,
+  setHidden: (key, v = true) => { S.hidden[key] = !!v; S.need = true; buildPanel(); return true; },
   setAspect: (a) => { if (a !== "16:9" && a !== "9:16") return false; S.aspect = a; $("#aspect").value = a; localStorage.setItem("xsheet.aspect", a); resizeStage(); S.need = true; buildPanel(); return true; },
   applyVariant: applyVariantById,
   save,

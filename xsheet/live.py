@@ -1,0 +1,441 @@
+"""Live motion for one flat drawing: smooth mouth / eye key-forms, a head that moves while it talks, hair on springs.
+
+Idea borrowed from Keshin2D (rotejin, MIT): "don't swap the picture, change the shape".  We have no part rig — a
+character is a set of full drawings (pose x closed / half / open / blink) — so everything is done by warping that
+drawing:
+
+  * mouth / eyes   the mouth openness and the eye closure are continuous values; the in-between pictures are
+                   optical-flow morphs between the drawn key states (closed -> half -> open, open eyes -> blink),
+                   only inside the small boxes where those drawings differ.  No more 1-frame pops.
+  * head           a slow tilt + turn that grows while the character talks and kicks on speech accents, plus a
+                   2 px head-only nod.  Only the head (and the hair hanging from it) moves; the body stays put.
+  * hair           the hair (auto colour mask, or a PNG) follows the head at the roots, and two damped springs
+                   (left / right, damping ~0.27: overshoots 1.5-2 times) swing the tips, later than the roots.
+
+Character config (drawing px of the full-size cels; every key is optional):
+
+    "live": {"enabled": true,
+             "mouth": {"tau_open": 0.035, "tau_close": 0.055},
+             "blink": {"close": 0.06, "open": 0.10},
+             "head": {"pivot": [512, 285], "chin": 262, "neck": 55, "x0": 380, "x1": 645, "feather": 35,
+                      "tilt_deg": 2.0, "turn_px": 3.0, "nod_px": 2.0, "period": 5.2, "talk_gain": 0.65,
+                      "accent_deg": 1.1},
+             "hair": {"mask": "auto" | "assets/…/hair.png", "rule": {"b_minus_r": 6, "min_luma": 110},
+                      "root_y": 250, "tip_y": 840, "amp": 4.0, "freq": 1.25, "damping": 0.27, "lag": 0.16,
+                      "follow_tip": 0.35, "wind_px": 1.5}}
+"""
+import math
+
+import cv2
+import numpy as np
+from PIL import Image
+
+from . import timing as T
+
+MOUTH_V = {"closed": 0.0, "half": 0.5, "open": 1.0}
+
+
+def _ease(x):
+    x = 0.0 if x < 0 else 1.0 if x > 1 else x
+    return x * x * (3 - 2 * x)
+
+
+def _merge(a, b):
+    out = dict(a)
+    for k, v in (b or {}).items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+DEFAULT = {
+    "enabled": True,
+    "mouth": {"tau_open": 0.035, "tau_close": 0.055},
+    "blink": {"close": 0.06, "open": 0.10},
+    "head": {"pivot": None, "chin": None, "neck": 55, "x0": None, "x1": None, "feather": 35,
+             "tilt_deg": 2.0, "turn_px": 3.0, "nod_px": 2.0, "period": 5.2, "talk_gain": 0.65, "accent_deg": 1.1},
+    "hair": None,
+}
+HAIR_DEFAULT = {"mask": "auto", "rule": {"b_minus_r": 6, "min_luma": 110}, "root_y": None, "tip_y": None, "amp": 4.0,
+                "freq": 1.25, "damping": 0.27, "lag": 0.16, "follow_tip": 0.35, "wind_px": 1.5, "min_area": 4000}
+
+
+def enabled(C):
+    L = C.get("live")
+    return bool(L) and L.get("enabled", True) is not False
+
+
+# ------------------------------------------------------------------ continuous mouth / eyes / talk (pure functions of t)
+def mouth_open(P, cid, t, tau_open=0.035, tau_close=0.055):
+    """0..1 mouth openness: the lip-sync cues (closed / half / open) followed with a short exponential lag"""
+    line = None
+    for ln in P["dialogue"]:
+        if ln.get("char") == cid and ln["t"] - 0.01 <= t and (line is None or ln["t"] >= line["t"]):
+            line = ln
+    if line is None or t > line["t"] + line.get("dur", 0) + 0.6:
+        return 0.0
+    ev = [(line["t"] + rt, MOUTH_V.get(m, 0.0)) for rt, m in line.get("cues", [])]
+    ev.append((line["t"] + line.get("dur", 0) + 0.15, 0.0))
+    ev.sort()
+    o, tp, v = 0.0, line["t"], 0.0
+    for te, ve in ev:
+        if te > t:
+            break
+        tau = tau_open if v > o else tau_close
+        o = v + (o - v) * math.exp(-max(0.0, te - tp) / tau)
+        tp, v = te, ve
+    tau = tau_open if v > o else tau_close
+    return v + (o - v) * math.exp(-max(0.0, t - tp) / tau)
+
+
+def eye_close(P, cid, t, close=0.06, opn=0.10):
+    """0..1 eye closure from the blink list: close fast, hold, open a little slower"""
+    C = P["characters"][cid]
+    m, talking = T.mouth(P, cid, t)
+    if talking and not (C.get("blink_auto") or {}).get("talking"):
+        return 0.0
+    best = 0.0
+    for b in P.get("blinks", []):
+        if b.get("char") != cid:
+            continue
+        u = t - b["t"]
+        hold = max(0.02, b.get("frames", 2) / P["fps"] - close)
+        if u < 0 or u > close + hold + opn:
+            continue
+        if u < close:
+            c = _ease(u / close)
+        elif u < close + hold:
+            c = 1.0
+        else:
+            c = 1.0 - _ease((u - close - hold) / opn)
+        best = max(best, c)
+    return best
+
+
+def talk_env(P, cid, t, tau=0.35):
+    """0..1 'is talking' envelope (smooth): rises over ~tau after a line starts, falls after it ends"""
+    e = 0.0
+    for ln in P["dialogue"]:
+        if ln.get("char") != cid:
+            continue
+        a, b = ln["t"], ln["t"] + ln.get("dur", 0)
+        if t < a:
+            continue
+        on = 1 - math.exp(-(min(t, b) - a) / tau)
+        e = max(e, on if t <= b else on * math.exp(-(t - b) / tau))
+    return e
+
+
+# ------------------------------------------------------------------ the per-character engine
+class Live:
+    def __init__(self, R, cid):
+        self.R, self.cid = R, cid
+        self.C = R.P["characters"][cid]
+        self.L = _merge(DEFAULT, self.C.get("live") or {})
+        if self.L.get("hair"):
+            self.L["hair"] = _merge(HAIR_DEFAULT, self.L["hair"])
+        self.s = float(self.C.get("scale", 1.0))
+        self.cache = {}
+        self._spring = None
+
+    # ---------------------------------------------------------- geometry (drawing px -> scaled px)
+    def geo(self, im_full_h=None):
+        """head pivot / chin / x-range in drawing px, guessed from the eye + mouth boxes when not given"""
+        if "geo" in self.cache:
+            return self.cache["geo"]
+        H = self.L["head"]
+        boxes = self.face_boxes(self.default_set(), scaled=False)
+        mb, eb = boxes.get("mouth"), boxes.get("eyes")
+        cx = ((mb[0] + mb[2]) / 2) if mb else ((eb[0] + eb[2]) / 2 if eb else 512)
+        eye_y = ((eb[1] + eb[3]) / 2) if eb else 200
+        mouth_y = ((mb[1] + mb[3]) / 2) if mb else eye_y + 45
+        face_h = max(30.0, (mouth_y - eye_y) * 3.2)                # eyes -> mouth is ~1/3 of the head height
+        chin = H.get("chin") or mouth_y + (mouth_y - eye_y) * 0.55
+        pivot = H.get("pivot") or [cx, chin + (mouth_y - eye_y) * 0.6]
+        x0 = H.get("x0") or cx - face_h * 0.62
+        x1 = H.get("x1") or cx + face_h * 0.62
+        g = {"pivot": (float(pivot[0]), float(pivot[1])), "chin": float(chin), "x0": float(x0), "x1": float(x1),
+             "neck": float(H.get("neck", 55)), "feather": float(H.get("feather", 35))}
+        self.cache["geo"] = g
+        return g
+
+    def default_set(self):
+        return (self.C.get("faces") or {}).get("default") or {}
+
+    def face_set(self, t, td):
+        P = self.R.P; faces = self.C.get("faces") or {}
+        fc = T.active_clip(P, self.cid, td, "face")
+        name = T.face_cycle(self.C, fc["face"], t) if fc else None
+        return faces.get(name) or faces.get("default") or {}
+
+    def full(self, cel):
+        key = ("full", cel)
+        if key not in self.cache:
+            self.cache[key] = np.asarray(Image.open(self.R.path(self.C["cels"][cel])).convert("RGBA"))
+        return self.cache[key]
+
+    def face_boxes(self, fs, scaled=True):
+        """{'mouth': box, 'eyes': box} where the closed drawing differs from open / half and from blink"""
+        key = ("boxes", tuple(sorted(fs.items())), scaled)
+        if key in self.cache:
+            return self.cache[key]
+        out = {}
+        base = fs.get("closed")
+        if base and base in self.C["cels"]:
+            A = self.full(base).astype(np.int16)
+            for name, others in (("mouth", ("half", "open")), ("eyes", ("blink",))):
+                m = None
+                for o in others:
+                    c = fs.get(o)
+                    if not c or c == base or c not in self.C["cels"]:
+                        continue
+                    B = self.full(c).astype(np.int16)
+                    if B.shape != A.shape:
+                        continue
+                    d = (np.abs(A - B)[..., :3].max(2) > 40) & ((A[..., 3] > 0) | (B[..., 3] > 0))
+                    d = cv2.morphologyEx(d.astype(np.uint8), cv2.MORPH_OPEN, np.ones((2, 2), np.uint8)) > 0
+                    m = d if m is None else (m | d)
+                if m is not None and m.any():
+                    ys, xs = np.nonzero(m)
+                    pad = 10
+                    b = [xs.min() - pad, ys.min() - pad, xs.max() + pad + 1, ys.max() + pad + 1]
+                    if scaled:
+                        b = [math.floor(b[0] * self.s), math.floor(b[1] * self.s), math.ceil(b[2] * self.s), math.ceil(b[3] * self.s)]
+                    out[name] = b
+        self.cache[key] = out
+        return out
+
+    # ---------------------------------------------------------- key-form morph
+    def _flow(self, ca, cb, box):
+        key = ("flow", ca, cb, tuple(box))
+        if key not in self.cache:
+            A = self.R.cel(self.cid, ca)[0]; B = self.R.cel(self.cid, cb)[0]
+            a = np.asarray(A.crop(box)).astype(np.float32); b = np.asarray(B.crop(box)).astype(np.float32)
+
+            def gray(x):
+                al = x[..., 3:4] / 255.0
+                return np.clip((x[..., :3] * al + 128 * (1 - al)).mean(2), 0, 255).astype(np.uint8)
+            ga, gb = gray(a), gray(b)
+            if min(ga.shape) < 16:                                  # a tiny far-away character: plain blend
+                fab = np.zeros(ga.shape + (2,), np.float32); fba = fab
+            else:
+                dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_ULTRAFAST)
+                dis.setFinestScale(0)
+                fab = dis.calc(ga, gb, None); fba = dis.calc(gb, ga, None)
+            self.cache[key] = (a, b, fab, fba)
+        return self.cache[key]
+
+    def morph(self, ca, cb, alpha, box):
+        """the picture alpha of the way from drawing ca to drawing cb, inside box (scaled px) -> RGBA float array"""
+        a, b, fab, fba = self._flow(ca, cb, box)
+        if alpha <= 0.02:
+            return a
+        if alpha >= 0.98:
+            return b
+        h, w = a.shape[:2]
+        gx, gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+        wa = cv2.remap(a, gx - alpha * fab[..., 0], gy - alpha * fab[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        wb = cv2.remap(b, gx - (1 - alpha) * fba[..., 0], gy - (1 - alpha) * fba[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        return wa * (1 - alpha) + wb * alpha
+
+    def eye_parts(self, base, blink, box):
+        """bounding boxes (inside box) of each eye: where the open and the closed drawings differ"""
+        key = ("eyeparts", base, blink, tuple(box))
+        if key not in self.cache:
+            A = np.asarray(self.R.cel(self.cid, base)[0].crop(box)).astype(np.int16)
+            B = np.asarray(self.R.cel(self.cid, blink)[0].crop(box)).astype(np.int16)
+            d = (np.abs(A - B)[..., :3].max(2) > 30).astype(np.uint8)
+            d = cv2.dilate(d, np.ones((3, 3), np.uint8))
+            nl, lab, st, _ = cv2.connectedComponentsWithStats(d, 8)
+            parts = sorted([tuple(int(v) for v in st[k, :4]) for k in range(1, nl)], key=lambda r: -r[2] * r[3])[:2]
+            self.cache[key] = [(x, y, x + w, y + h) for x, y, w, h in parts if w * h >= 12]
+        return self.cache[key]
+
+    def lid(self, cur, blink, c, box):
+        """eyes closing by closure c: each open eye is squashed down onto its lower lid (the upper lashes travel
+        down like a lid) over the closed drawing; the closed drawing itself from c >= 0.85"""
+        B = np.asarray(self.R.cel(self.cid, blink)[0].crop(box)).astype(np.float32)
+        if c >= 0.85:
+            return B
+        out = B.copy()
+        k = max(0.08, 1.0 - c / 0.85)
+        base = self.face_set_base
+        for (x0, y0, x1, y1) in self.eye_parts(base, blink, box):
+            h = y1 - y0; nh = max(1, int(round(h * k)))
+            src = cur[y0:y1, x0:x1]
+            sq = cv2.resize(src, (x1 - x0, nh), interpolation=cv2.INTER_AREA)
+            out[y1 - nh:y1, x0:x1] = sq
+        return out
+
+    def face(self, fs, t):
+        """the closed drawing of this pose with a morphed mouth (openness) and morphed eyes (closure) -> PIL RGBA"""
+        P = self.R.P
+        base = fs.get("closed")
+        if not base or base not in self.C["cels"]:
+            return None
+        self.face_set_base = base
+        Mo = self.L["mouth"]; Bl = self.L["blink"]
+        o = round(mouth_open(P, self.cid, t, Mo["tau_open"], Mo["tau_close"]) * 12) / 12
+        c = round(eye_close(P, self.cid, t, Bl["close"], Bl["open"]) * 10) / 10
+        key = ("face", base, o, c)
+        if key in self.cache:
+            return self.cache[key]
+        im = self.R.cel(self.cid, base)[0]
+        boxes = self.face_boxes(fs)
+        arr = None
+        if o > 0.02 and "mouth" in boxes:
+            half, opn = fs.get("half"), fs.get("open")
+            if half and opn and half in self.C["cels"] and opn in self.C["cels"]:
+                pa, pb, al = (base, half, o / 0.5) if o <= 0.5 else (half, opn, (o - 0.5) / 0.5)
+            elif opn and opn in self.C["cels"]:
+                pa, pb, al = base, opn, o
+            else:
+                pa = None
+            if pa:
+                arr = np.asarray(im).astype(np.float32).copy()
+                bx = boxes["mouth"]
+                arr[bx[1]:bx[3], bx[0]:bx[2]] = self.morph(pa, pb, al, bx)
+        if c > 0.02 and "eyes" in boxes and fs.get("blink") in self.C["cels"]:
+            arr = np.asarray(im).astype(np.float32).copy() if arr is None else arr
+            bx = boxes["eyes"]
+            arr[bx[1]:bx[3], bx[0]:bx[2]] = self.lid(arr[bx[1]:bx[3], bx[0]:bx[2]], fs["blink"], c, bx)
+        out = im if arr is None else Image.fromarray(np.clip(arr + 0.5, 0, 255).astype(np.uint8), "RGBA")
+        if len(self.cache) > 600:
+            for k in [k for k in self.cache if k[0] == "face"][:200]:
+                self.cache.pop(k, None)
+        self.cache[key] = out
+        return out
+
+    # ---------------------------------------------------------- head + springs
+    def head(self, t):
+        """-> (tilt deg, dx px, dy px) in drawing px; grows while talking, kicks on speech accents"""
+        P = self.R.P; H = self.L["head"]
+        per = float(H["period"]); talk = talk_env(P, self.cid, t)
+        g = (1 - float(H["talk_gain"])) + float(H["talk_gain"]) * talk
+        w = 2 * math.pi * t / per
+        deg = float(H["tilt_deg"]) * g * (0.62 * math.sin(w + 0.4) + 0.38 * math.sin(w * 1.74 + 1.3))
+        dx = float(H["turn_px"]) * g * math.sin(w * 0.77 + 2.1)
+        dy = 0.0
+        acc = float(H["accent_deg"]); nod = float(H["nod_px"])
+        if acc or nod:
+            for k, te in enumerate(T.nod_events(P, self.cid)):
+                u = t - te
+                if u < 0:
+                    break
+                if u < 0.7:
+                    env = math.sin(math.pi * min(1.0, u / 0.7)) * math.exp(-2.2 * u)
+                    deg += acc * (1 if k % 2 == 0 else -1) * env * 1.6
+                    dy += nod * math.sin(math.pi * min(1.0, u / 0.32)) if u < 0.32 else 0.0
+        return deg, dx, dy
+
+    def root_motion(self, t):
+        g = self.geo(); deg, dx, dy = self.head(t)
+        Hh = self.L["hair"]
+        ry = float(Hh.get("root_y") or g["chin"]) if Hh else g["chin"]
+        return dx + math.radians(deg) * (g["pivot"][1] - ry)
+
+    def springs(self):
+        """left / right hair springs simulated once over the whole project (deterministic, any t)"""
+        if self._spring is not None:
+            return self._spring
+        Hh = self.L["hair"]; P = self.R.P
+        dt = 1 / 240.0; n = int((float(P.get("duration", 10)) + 1.0) / dt) + 2
+        ts = np.arange(n) * dt
+        u = np.array([self.root_motion(x) for x in ts[::4]], np.float64)
+        u = np.interp(ts, ts[::4], u)
+        out = []
+        for side, fmul, ph in ((0, 0.94, 0.0), (1, 1.07, 1.9)):
+            om = 2 * math.pi * float(Hh["freq"]) * fmul; z = float(Hh["damping"])
+            wind = float(Hh["wind_px"]) * (np.sin(2 * math.pi * ts / 3.3 + ph) * 0.6 + np.sin(2 * math.pi * ts / 1.9 + ph * 1.7) * 0.4)
+            x = np.zeros(n); v = 0.0; xc = float(u[0] + wind[0])     # start at rest: no jolt on frame 1
+            for i in range(n):
+                a = om * om * (u[i] + wind[i] - xc) - 2 * z * om * v
+                v += a * dt; xc += v * dt; x[i] = xc
+            out.append(x - u)
+        self._spring = (dt, out[0], out[1])
+        return self._spring
+
+    def sway(self, t, side, lag):
+        dt, l, r = self.springs(); arr = l if side == 0 else r
+        i = (t - lag) / dt
+        if i <= 0:
+            return 0.0
+        i0 = int(i); f = i - i0
+        if i0 + 1 >= len(arr):
+            return float(arr[-1])
+        return float(arr[i0] * (1 - f) + arr[i0 + 1] * f)
+
+    def hair_mask(self, cel, im):
+        """0..1 float mask (scaled px) of the hair of this drawing"""
+        key = ("hair", cel)
+        if key in self.cache:
+            return self.cache[key]
+        Hh = self.L["hair"]
+        if Hh["mask"] and Hh["mask"] != "auto":
+            m = np.asarray(Image.open(self.R.path(Hh["mask"])).convert("L").resize(im.size, Image.BILINEAR)) > 127
+        else:
+            a = np.asarray(im).astype(np.int16)
+            r, g, b, al = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
+            rule = Hh["rule"]
+            m = ((b - r) >= int(rule.get("b_minus_r", 6))) & (al > 128) & ((r + g + b) / 3 > float(rule.get("min_luma", 110)))
+        m = cv2.morphologyEx(m.astype(np.uint8), cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+        m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+        nl, lab, st, _ = cv2.connectedComponentsWithStats(m, 8)
+        keep = np.zeros_like(m)
+        for k in range(1, nl):
+            if st[k, cv2.CC_STAT_AREA] >= float(Hh["min_area"]) * self.s * self.s:
+                keep[lab == k] = 1
+        out = cv2.GaussianBlur(keep.astype(np.float32), (0, 0), max(1.0, 3 * self.s))
+        self.cache[key] = out
+        return out
+
+    def warp(self, im, cel, t):
+        """move the head (and the hair hanging from it) of a scaled drawing -> PIL RGBA"""
+        g = self.geo(); s = self.s
+        deg, dx, dy = self.head(t)
+        Hh = self.L["hair"]
+        sw = (0.0, 0.0)
+        if Hh:
+            lag = float(Hh["lag"])
+            sw = (self.sway(t, 0, 0.0), self.sway(t, 1, 0.0))
+        if abs(deg) < 0.01 and abs(dx) < 0.05 and abs(dy) < 0.05 and abs(sw[0]) < 0.05 and abs(sw[1]) < 0.05:
+            return im
+        w, h = im.size
+        gx, gy = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+        X, Y = gx / s, gy / s                                       # drawing px
+        px, py = g["pivot"]
+        th = math.radians(deg); c, sn = math.cos(th), math.sin(th)
+        # rigid head motion of every point (drawing px): rotate about the neck pivot + shift
+        rx = c * (X - px) - sn * (Y - py) + px - X + dx
+        ry = sn * (X - px) + c * (Y - py) + py - Y + dy
+        fy = 1 - np.clip((Y - g["chin"]) / max(1.0, g["neck"]), 0, 1); fy = fy * fy * (3 - 2 * fy)
+        fe = g["feather"]
+        fx = np.clip(np.minimum(X - (g["x0"] - fe), (g["x1"] + fe) - X) / max(1.0, fe), 0, 1); fx = fx * fx * (3 - 2 * fx)
+        wh = fy * fx
+        DX = wh * rx; DY = wh * ry
+        if Hh:
+            H = self.hair_mask(cel, im)
+            root = float(Hh.get("root_y") or g["chin"]); tip = float(Hh.get("tip_y") or (root + 600))
+            sy = np.clip((Y - root) / max(1.0, tip - root), 0, 1)
+            follow = 1 - (1 - float(Hh["follow_tip"])) * sy
+            lag = float(Hh["lag"])
+            # sway of each row: its own delay down the strand (tips later than roots)
+            rows = np.arange(h, dtype=np.float32) / s
+            srow = np.clip((rows - root) / max(1.0, tip - root), 0, 1)
+            amp = float(Hh["amp"])
+            swl = np.array([self.sway(t, 0, lag * v) for v in srow[::4]], np.float32)
+            swr = np.array([self.sway(t, 1, lag * v) for v in srow[::4]], np.float32)
+            swl = np.interp(np.arange(h), np.arange(0, h, 4)[:len(swl)], swl).astype(np.float32)
+            swr = np.interp(np.arange(h), np.arange(0, h, 4)[:len(swr)], swr).astype(np.float32)
+            side = np.clip((X - px) / 40.0 + 0.5, 0, 1)            # 0 left of the face centre, 1 right
+            swing = (swl[:, None] * (1 - side) + swr[:, None] * side) * amp * np.power(sy, 1.3)
+            hx = follow * rx + swing
+            hy = follow * ry
+            DX = H * hx + (1 - H) * DX
+            DY = H * hy + (1 - H) * DY
+        mx = (gx - DX * s).astype(np.float32); my = (gy - DY * s).astype(np.float32)
+        a = np.asarray(im).astype(np.float32)
+        pm = a.copy(); pm[..., :3] *= a[..., 3:4] / 255.0            # premultiplied: no dark fringes
+        o = cv2.remap(pm, mx, my, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
+        al = o[..., 3:4]
+        o[..., :3] = np.where(al > 0.5, o[..., :3] * 255.0 / np.maximum(al, 1e-3), 0)
+        return Image.fromarray(np.clip(o + 0.5, 0, 255).astype(np.uint8), "RGBA")

@@ -2,7 +2,7 @@
 import { S, tr, changed, pushUndo, snapshot, select, emit, on, dname } from "./state.js";
 import { $, el, clamp, rgbHex, hexRgb, slug, stem, deep, merge } from "./util.js";
 import { sprite, spriteAsync, url, forget } from "./assets.js";
-import { items, setExplode, stageSize } from "./stage.js";
+import { items, setExplode, stageSize, setExact } from "./stage.js";
 import { charColor } from "./timeline.js";
 import { forgetAudio, preload, audioMissing, loadAudioFor } from "./audio.js";
 import * as T from "./timing.js";
@@ -150,21 +150,27 @@ function scene(b, P) {
   for (const [k, n] of code) ul.append(layerRow(k, n, tr("程式", "code")));
   const its = items().reverse();
   its.forEach((e, idx) => {
-    const kind = { char: tr("角色", "character"), prop: tr("道具", "prop"), occ: tr("遮擋", "occluder") }[e.kind];
-    const li = layerRow(e.key, e.name, kind, () => select(e.kind === "char" ? { type: "char", id: e.id } : e.kind === "prop" ? { type: "prop", id: e.id } : { type: "occ", id: e.id }));
+    const kind = { char: tr("角色", "character"), prop: tr("道具", "prop"), occ: tr("遮擋", "occluder"), text: tr("文字", "text"), mask: tr("實拍遮罩", "plate mask") }[e.kind];
+    const li = layerRow(e.key, e.name, kind, () => { if (e.kind === "text" || e.kind === "mask") return;
+      select(e.kind === "char" ? { type: "char", id: e.id } : e.kind === "prop" ? { type: "prop", id: e.id } : { type: "occ", id: e.id }); });
     const isSel = S.sel && ((S.sel.type === "char" && e.kind === "char" && S.sel.id === e.id) || (S.sel.type === "prop" && e.kind === "prop" && S.sel.id === e.id) || (S.sel.type === "occ" && e.kind === "occ" && S.sel.id === e.id));
     if (isSel) li.classList.add("sel");
     li.append(el("span.zb", {}, button("↑", (ev) => { ev.stopPropagation(); reorder(its, idx, -1); }), button("↓", (ev) => { ev.stopPropagation(); reorder(its, idx, 1); })));
     ul.append(li);
   });
-  ul.append(layerRow("bg", tr("背景（美術）", "Background (art)"), tr("靜態", "still")));
+  for (const [cid, C] of Object.entries(P.characters)) if (C.shadow && C.shadow.enabled)
+    ul.append(layerRow("shadow:" + cid, tr("影子 · ", "Shadow · ") + dname(C), tr("程式", "code")));
+  ul.append(layerRow("bg", T.isVideoBg(P) ? tr("實拍原片（影片）", "Live-action plate (video)") : tr("背景（美術）", "Background (art)"), T.isVideoBg(P) ? tr("影片", "video") : tr("靜態", "still")));
   slider(s, tr("分解檢視", "Explode"), () => S.explode, (x) => setExplode(x), 0, 1, 0.01);
   note(s, tr("0 是成片；往右拉展開成 3D 拆層，展開後拖曳畫面可旋轉。眼睛只影響預覽。", "0 is the final picture; drag right to fan the layers out in 3D (drag the stage to orbit). Eyes only affect the preview."));
   btns(s, button(tr("重設視角", "Reset view"), () => { S.orbit = { x: 0, y: 0 }; S.need = true; }));
 
-  s = sec(b, tr("背景（進階）", "Background (advanced)"), true);
-  const bgs = filesIn("assets/bg/");
-  choose(s, tr("背景圖", "Image"), [["", tr("（無）", "(none)")], ...bgs.map((f) => [f, stem(f)])], () => P.background || "", (v) => (P.background = v || null));
+  if (T.isVlog(P)) vlogSection(b, P);
+  if (!T.isVideoBg(P)) {
+    s = sec(b, tr("背景（進階）", "Background (advanced)"), true);
+    const bgs = filesIn("assets/bg/");
+    choose(s, tr("背景圖", "Image"), [["", tr("（無）", "(none)")], ...bgs.map((f) => [f, stem(f)])], () => P.background || "", (v) => (P.background = v || null));
+  }
 
   s = sec(b, tr("遮擋（進階）", "Occluders (advanced)"), true);
   note(s, tr("例如櫃檯、桌子：選取後可在畫面上拖曳頂點。", "E.g. a counter or table. Select one to drag its points on the stage."));
@@ -175,6 +181,41 @@ function scene(b, P) {
   field(s, tr("片長（秒）", "Length (s)"), () => P.duration, (v) => (P.duration = Math.max(1, v || 1)), "number", { step: 0.1, min: 1 });
   note(s, `${P.size[0]}×${P.size[1]} · ${P.fps} ${tr("張/秒作畫", "drawings/s")}`);
 }
+/* live-action (vlog) mode: plate, camera track, light matching, per-character binding */
+function vlogSection(b, P) {
+  const s = sec(b, tr("實拍模式（Vlog 虛實融合）", "Live-action mode (vlog)"));
+  const bg = P.background;
+  if (T.isVideoBg(P)) {
+    note(s, `🎬 ${bg.src}  ·  in ${bg.in ?? 0}s  ·  ×${bg.rate ?? 1}`);
+    slider(s, tr("實拍環境音 dB（≤ -60 靜音）", "Plate sound dB (≤ -60 mute)"), () => bg.audio_gain_db ?? -60, (v) => (bg.audio_gain_db = v <= -60 ? null : v), -60, 0, 1);
+  }
+  if (P.track) {
+    check(s, tr("鏡頭追蹤（關掉 = 漂浮對照版）", "Camera track (off = floating comparison)"), () => P.track.enabled !== false, (v) => (P.track.enabled = v));
+    slider(s, tr("追蹤強度", "Track strength"), () => P.track.strength ?? 1, (v) => (P.track.strength = v), 0, 1, 0.01);
+  }
+  btns(s, button(tr("計算鏡頭追蹤", "Run camera tracking"), async (ev) => {
+    const bt = ev.target; bt.disabled = true; bt.textContent = tr("追蹤中…", "Tracking…");
+    try {
+      const j = await fetch("/api/track", { method: "POST" }).then((r) => r.json());
+      if (j.ok) { const P2 = await fetch("/api/project").then((r) => r.json()); if (P2.track) S.P.track = { ...(S.P.track || {}), src: P2.track.src }; changed({ structure: true }); }
+      bt.textContent = j.ok ? tr(`完成：${j.frames} 格，最少 ${j.min_inliers} 個特徵點`, `done: ${j.frames} frames, min ${j.min_inliers} points`) : (j.error || "error");
+    } finally { bt.disabled = false; }
+  }), button(S.exact ? tr("✔ 精確預覽（Python）", "✔ Exact preview (Python)") : tr("精確預覽（Python）", "Exact preview (Python)"), () => { setExact(!S.exact); buildPanel(); }));
+  note(s, tr("文字、實拍遮罩、影子由 Python 即時算圖（和匯出一樣）；角色在這裡畫並跟著鏡頭追蹤走。精確預覽 = 整格改用 Python 合成（含環境光、Light Wrap、輪廓光）。",
+    "Text, plate masks and shadows are rendered by Python (same as the export); characters are drawn here and follow the track. Exact preview = the whole frame from Python (incl. relight, light wrap, rim)."));
+  P.relight ??= { mode: "off" };
+  const R = P.relight;
+  check(s, tr("自動環境光匹配", "Auto plate relight"), () => R.mode === "auto_plate", (v) => (R.mode = v ? "auto_plate" : "off"));
+  slider(s, tr("環境光強度", "Relight strength"), () => R.strength ?? 0.42, (v) => (R.strength = v), 0, 1, 0.01);
+  slider(s, tr("Light Wrap 邊緣滲光", "Light wrap"), () => (R.light_wrap || {}).amount ?? 0, (v) => (R.light_wrap = { radius: 5, ...(R.light_wrap || {}), amount: v }), 0, 1, 0.01);
+  slider(s, tr("輪廓光", "Rim light"), () => (R.rim_light || {}).amount ?? 0, (v) => (R.rim_light = { side: "left", rgb: [255, 232, 190], width: 4, ...(R.rim_light || {}), amount: v }), 0, 1, 0.01);
+  for (const [cid, C] of Object.entries(P.characters)) {
+    s.append(el("div.subh", { text: dname(C) }));
+    choose(s, tr("跟隨鏡頭", "Follow camera"), [["", tr("不跟隨", "no")], ["true", tr("鎖在世界上", "locked to the world")], ["shake", tr("只跟手持晃動", "handheld shake only")]],
+      () => (C.track_bind === true ? "true" : C.track_bind || ""), (v) => (C.track_bind = v === "true" ? true : v || false));
+    check(s, tr("腳底陰影＋地面投影", "Contact + cast shadow"), () => !!(C.shadow && C.shadow.enabled), (v) => (C.shadow = { contact_alpha: 0.6, cast_alpha: 0.35, angle_deg: 35, scale_y: 0.26, blur: 10, ...(C.shadow || {}), enabled: v }));
+  }
+}
 function layerRow(key, name, kind, onclick) {
   const li = el("li", { onclick }), eye = el("span.eye", { text: "👁", title: tr("只影響預覽", "preview only"), onclick: (ev) => { ev.stopPropagation(); S.hidden[key] = !S.hidden[key]; li.classList.toggle("off", !!S.hidden[key]); S.need = true; } });
   if (S.hidden[key]) li.classList.add("off");
@@ -184,7 +225,9 @@ function reorder(its, idx, dir) {   // its is front -> back
   const j = idx + dir; if (j < 0 || j >= its.length) return;
   pushUndo(); const arr = [...its]; [arr[idx], arr[j]] = [arr[j], arr[idx]];
   arr.reverse().forEach((e, k) => { const z = (k + 1) * 10;
-    if (e.kind === "char") S.P.characters[e.id].z = z; else if (e.kind === "prop") S.P.props[e.i].z = z; else S.P.occluders.find((o) => o.id === e.id).z = z; });
+    if (e.kind === "char") S.P.characters[e.id].z = z; else if (e.kind === "prop") S.P.props[e.i].z = z;
+    else if (e.kind === "text") S.P.texts.find((o) => o.id === e.id).z = z; else if (e.kind === "mask") S.P.masks.find((o) => o.id === e.id).z = z;
+    else S.P.occluders.find((o) => o.id === e.id).z = z; });
   changed({ structure: true });
 }
 
