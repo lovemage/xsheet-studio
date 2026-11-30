@@ -616,7 +616,8 @@ class Renderer:
                     old, _ = self.cel(cid, prev_cel)
                     lay = im.copy(); lay.alpha_composite(fade(old, pa)); im = lay
         if lv:                                         # live: head moves while talking, hair on springs
-            im = lv.warp(im, s["cel"], t)
+            im, lpad = lv.warp(im, s["cel"], t)        # padded so a tilted head / edge hand is never cut
+            px -= lpad; py -= lpad
         if C.get("idle"):
             ip = T.idle_pose(self.P, cid, t)
             if ip:

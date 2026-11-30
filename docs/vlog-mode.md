@@ -153,12 +153,17 @@ Keshin2D-style motion for one flat drawing per state (no part rig). Export rende
 - Coordinates are drawing px of the full-size cels. Without `head.pivot` / `chin` / `x0` / `x1` they are guessed
   from where the eye and mouth drawings differ.
 - **Mouth / eyes**: the boxes where `closed` differs from `half` / `open` (mouth) and from `blink` (eyes) are found
-  automatically; the mouth is an optical-flow morph at the continuous openness, the eyes close by squashing the
-  open eye onto the lower lid. Pose changes, `face_cycle` and the presenter frame keep working.
+  automatically; the mouth is an optical-flow morph at the continuous openness (colours switch near the middle, so
+  no see-through double mouths); the eyes close by an eyelid wiping down over the upper half of each eye, then the
+  closed drawing. Only pixels that differ between the open / closed drawings change, and lines that are black in both
+  (a glasses frame, even redrawn 1–2 px off) never move. Pose changes, `face_cycle` and the presenter frame keep working.
+- **Padding**: `warp()` adds a transparent border (`live.pad`, 32 px) so a tilted head or an edge hand is never cut;
+  OpenCV is imported lazily (plain 2D projects without `live` don't need it).
 - **Head**: rotation about `pivot` + side shift, weighted 1 above `chin` → 0 over `neck` px and inside `x0..x1`
   (feathered) so a raised hand is not dragged along. The whole-body `nod` is replaced by a head-only `nod_px`.
 - **Hair**: `mask: "auto"` keeps big connected areas of hair-coloured pixels (`b - r >= b_minus_r`, brighter than
-  `min_luma`); give a PNG for other colours. Roots follow the head, tips keep `follow_tip` of it plus the spring
+  `min_luma`) — tuned for silver / cool-toned hair like 雪乃's. For black / brown hair, or clothes of the hair's
+  colour, give a PNG (`"hair_{pose}.png"` for one per pose) or `"hair": null` (short hair). Roots follow the head, tips keep `follow_tip` of it plus the spring
   swing (`amp` x spring, rows delayed by up to `lag` s towards `tip_y`). Springs are simulated once over the project
   at 240 Hz, so any frame renders the same in any order.
 - **Parts** (ribbons, a scarf end, tassels): the pixels of `rgb` inside `box` (or a `mask` PNG) swing on the hair's
