@@ -86,6 +86,7 @@ python -m xsheet host-build <project> --char mina
 
 It keys the green, aligns every shot, subtracts them into layers, writes `rig/` and a contact sheet, `out/host_mina.png`. **Always look at the contact sheet**: missing fingers, leftovers and green edges show up there.
 `moved` is how far a shot was off before alignment and `left` what remains, in px. Redraw a shot whose numbers stand out.
+The PNGs in `rig/` can be retouched in any paint program. Running `host-build` again makes new layers and moves the old ones to `out/backups/`.
 
 ### Put it on the timesheet
 

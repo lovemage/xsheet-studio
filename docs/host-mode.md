@@ -86,6 +86,7 @@ python -m xsheet host-build <專案> --char mina
 
 它會去綠幕、把每張圖對齊、相減出圖層，寫出 `rig/`，並產生 `out/host_mina.png` 檢查表。**一定要打開檢查表看**：缺手指、殘影、綠邊都會在這裡看到。
 每一行的 `moved` 是對齊前偏了幾 px，`left` 是對齊後剩多少；數字特別大的那張就重畫。
+`rig/` 裡的 PNG 可以用繪圖軟體手修。重跑 `host-build` 會重新產生圖層，舊的會移到 `out/backups/`。
 
 ### 4. 放進時間表
 

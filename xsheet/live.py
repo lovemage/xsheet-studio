@@ -49,9 +49,12 @@ MOUTH_V = {"closed": 0.0, "half": 0.5, "open": 1.0}
 
 
 class _LazyCV2:
-    """OpenCV is only needed when a character uses "live": plain 2D projects (requirements.txt) never import it"""
+    """OpenCV is only needed when a character uses "live" or "host": plain 2D projects (requirements.txt) never import it"""
     def __getattr__(self, k):
-        import cv2 as _cv2
+        try:
+            import cv2 as _cv2
+        except ImportError:
+            raise ImportError("live motion and layered hosts need OpenCV: pip install -r requirements-vlog.txt") from None
         globals()["cv2"] = _cv2
         return getattr(_cv2, k)
 

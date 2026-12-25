@@ -11,7 +11,7 @@ behind a layer is already drawn in the next shot, so nothing is ever missing whe
   4  write preview cels, register the character in project.json, draw out/host_<id>.png to look at
 
 The "rig" block of shots.json says which shots make which layer - see docs/host-mode.md."""
-import json, math, os, shutil
+import json, math, os, shutil, time
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -111,7 +111,8 @@ def build(project, char):
             A[n] = a
         return A[n]
     base = shot("base"); H, W = base.shape[:2]; u = H / 1152; thr = float(R.get("threshold", 0.11))
-    out = os.path.join(folder, "rig"); shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
+    out = os.path.join(folder, "rig"); final, out = out, out + ".tmp"       # swapped in at the end: a failed build keeps the old rig
+    shutil.rmtree(out, ignore_errors=True); os.makedirs(out)
 
     def save(name, a, alpha):
         """cropped straight-alpha PNG -> its rig.json entry"""
@@ -160,9 +161,15 @@ def build(project, char):
         J["faces"][k_] = {**{q: v for q, v in f.items() if q != "shot"}, **patch("face_" + k_, f["shot"], face, 4)}
     with open(os.path.join(out, "rig.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(J, f, ensure_ascii=False, indent=1)
+    if os.path.isdir(final):                                 # layers may have been retouched by hand: never delete them
+        bk = os.path.join(root, "out", "backups", f"rig_{char}_{time.strftime('%Y%m%d_%H%M%S')}"); n = 1
+        while os.path.exists(bk + (f"_{n}" if n > 1 else "")):
+            n += 1
+        os.makedirs(os.path.dirname(bk), exist_ok=True); shutil.move(final, bk + (f"_{n}" if n > 1 else "")); print("old layers kept in " + bk)
+    os.replace(out, final); out = final
 
     # preview cels for the editor + the character entry
-    rig = HO.Rig(os.path.join(out, "rig.json")); cels = os.path.join(folder, "cels"); shutil.rmtree(cels, ignore_errors=True); os.makedirs(cels)
+    rig = HO.Rig(os.path.join(out, "rig.json")); cels = os.path.join(folder, "cels"); os.makedirs(cels, exist_ok=True)
     P = HO.PAD; pic = lambda **s: HO.to_image(rig.render(HO.neutral(rig, **s))).crop((P, P, P + W, P + H)); pics = {}
     half = next((m for m in ("mid", "s") if m in J["mouths"]), None); wide = next((m for m in ("wide", "mid") if m in J["mouths"]), None)
     pics.update(stand_closed=pic(), stand_half=pic(mouth=half), stand_open=pic(mouth=wide), stand_blink=pic(eyes="closed"))

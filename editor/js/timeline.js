@@ -206,6 +206,7 @@ export function addClipMenu(ev, cid, t) {
     ...Object.entries(C.actions).map(([a, A]) => el("button", { text: "▶ " + a, onclick: () => {
       const len = Math.max((A.frames || []).length * (A.hold || 1) * f, 1); add({ char: cid, action: a, t0: t, t1: Math.min(S.P.duration, t + len) }); } })),
     ...Object.keys(C.faces).filter((k) => k !== "default").map((fc) => el("button", { text: "☺ " + fc, onclick: () => add({ char: cid, face: fc, t0: t, t1: Math.min(S.P.duration, t + 2) }) })),
+    ...(C.host && C.host.rig ? Object.keys(C.cels).filter((k) => k.startsWith("gesture_")).map((k) => k.slice(8)) : []).map((g) => el("button", { text: "✋ " + g, onclick: () => add({ char: cid, gesture: g, t0: t, t1: Math.min(S.P.duration, t + 2) }) })),
   ];
   const m = el("div.menu", {}, el("div.mh", { text: `${dname(C)} @ ${t.toFixed(2)}s` }),
     items.length ? items : el("div.note", { text: tr("這個角色還沒有動作或表情組，先在右邊「物件」分頁加。", "No actions or face sets yet — add them in the Inspector tab.") }));
