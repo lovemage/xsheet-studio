@@ -68,6 +68,14 @@ Using <stand_closed.png> as the character reference, draw frame <n> of an 8-fram
 
 走路圖腳底位置會隨步伐變化，可以在動作設定把「對齊」設成「腳底對齊（整組平均）」，身體就不會上下抖。
 
+## Nano Banana 3：分層主持人與 16 格動作表
+
+- **一次只改一個地方**，並寫明「其他線條的位置和大小都不要動」。先拿掉前面的東西（馬尾 → 手臂 → 瀏海），再加手勢。
+- 純綠 `#00FF00` 背景，不要漸層和影子；手要離開頭髮和身體，才切得乾淨。
+- 動作表附兩張參考圖：圖 1 是 `pose-sheet` 的火柴人，圖 2 是角色。
+
+步驟與可以直接複製的提示詞：[host-mode.md](host-mode.md)、[shots.json](../examples/host-demo/assets/characters/mina/shots.json)
+
 ## 背景
 
 - **不要有人物**。

@@ -32,6 +32,7 @@ export function sprite(rel) {
 export const spriteAsync = (rel) => { sprite(rel); const s = SPR.get(rel); return s && s.then ? s : Promise.resolve(s); };
 export const pending = () => [...SPR.values()].filter((s) => s && s.then).length;
 export function forget(rel) { SPR.delete(rel); }
+export function forgetAll() { SPR.clear(); }
 
 /* base * (1 - amt + amt * rgb/255), alpha kept — then scaled to preview size */
 export function scaled(sp, s, light, tintMul, SC) {

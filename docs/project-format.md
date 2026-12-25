@@ -106,6 +106,22 @@ come from the movement itself unless `dx`/`dy` are given. The editor previews `s
   ```
 - A `face` clip swaps the face set while the character talks or blinks as usual.
 
+### Layered host
+
+A character with `"host": {"rig": "assets/characters/<id>/rig/rig.json"}` is drawn from layers (made by `host-build`, see [host-mode.en.md](host-mode.en.md)).
+Its `cels` stay as stills for the editor's playback. Whenever no `action` clip plays, the rig draws the character.
+
+```jsonc
+"host": {"rig": "...", "enabled": true, "move": "smooth",      // default transition: smooth | snap
+         "tilt_deg": 1.5, "nod_px": 5, "lean_deg": 0.5, "breath": 0.005, "period": 5.2, "talk_gain": 0.6,
+         "accent_deg": 1.3, "arm_sway_deg": 0.7, "hair_gain": 1.0, "wind_deg": 0.7}
+
+{ "char": "mina", "gesture": "wave", "t0": 0.4, "t1": 2.7, "move_style": "snap" }   // clip; back to rest when none plays
+```
+
+The host has its own breathing and nods, so set the character's `breath.amp` and `nod.amp` to 0. `squash`, `hue_shift`, `clip_y`, `show`, and in vlog mode `track_bind`, `shadow`, `frame` and `relight` work as usual. Not used while the rig draws: `live`, `idle`, `smear`, `tremble`, and `flip` / `move` (they belong to action clips).
+Gestures less than 0.46 s apart go straight from one to the next.
+
 ### Dialogue
 
 ```jsonc

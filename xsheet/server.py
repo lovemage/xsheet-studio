@@ -19,10 +19,11 @@
   GET  /api/plate-frame?i=IDX&w=1280   one plate frame (JPEG) by source frame index
   POST /api/vlog/state          the editor's current (unsaved) project -> used by /api/layer and /api/frame
   GET  /api/layer?key=K&t=T&w=1280     one rendered layer (PNG with alpha): text:<id> | mask:<id> | shadow:<char>
+  GET  /api/host?char=ID&t=T&w=1280   one layered host (xsheet/host.py) on a full transparent frame, PNG
   GET  /api/frame?t=T&w=1280    the exact Python frame (JPEG) — the editor's "exact preview"
   POST /api/track               run camera tracking (python -m xsheet track) -> summary
   POST /api/mask?mode=sky&id=skyline&region=0,610    make plate masks (python -m xsheet mask)"""
-import copy, hashlib, io, json, os, re, shutil, threading, time, webbrowser
+import copy, hashlib, io, json, math, os, re, shutil, threading, time, webbrowser
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 
@@ -53,9 +54,10 @@ def vlog_renderer():
 
 
 def to_bytes(im, fmt, w=None):
-    if w and im.width != w:
+    w = min(8192, max(1, int(w))) if w else im.width
+    if im.width != w:
         from PIL import Image
-        im = im.resize((int(w), round(im.height * int(w) / im.width)), Image.BILINEAR)
+        im = im.resize((w, max(1, round(im.height * w / im.width))), Image.BILINEAR)
     b = io.BytesIO()
     if fmt == "JPEG":
         im.convert("RGB").save(b, "JPEG", quality=88)
@@ -66,10 +68,13 @@ def to_bytes(im, fmt, w=None):
 
 def inside(rel):
     """Resolve a project-relative path and refuse anything that escapes the project folder."""
-    p = os.path.realpath(os.path.join(State.root, unquote(rel).lstrip("/\\")))
-    if p != State.root and not p.startswith(State.root + os.sep):
-        raise ValueError("path outside project")
-    return p
+    return prj.inside(State.root, unquote(rel).lstrip("/\\"))
+
+
+def forget():
+    """files or project.json changed on disk: the next preview starts from them"""
+    with State.lock:
+        State.R = None; State.layer_cache = {}
 
 
 def run_job(fps, vertical=False):
@@ -110,8 +115,10 @@ class H(SimpleHTTPRequestHandler):
         if u.startswith("/editor/"):          # also reachable at /editor/
             u = u[len("/editor"):]
         rel = unquote(u).lstrip("/") or "index.html"
-        p = os.path.realpath(os.path.join(EDITOR, rel))
-        return p if p.startswith(os.path.realpath(EDITOR)) else os.path.join(EDITOR, "__nope__")
+        try:
+            return prj.inside(EDITOR, rel)
+        except ValueError:
+            return os.path.join(EDITOR, "__nope__")
 
     def _json(self, obj, code=200):
         b = json.dumps(obj, ensure_ascii=False).encode("utf-8")
@@ -176,6 +183,25 @@ class H(SimpleHTTPRequestHandler):
                     im = Image.new("RGBA", (R.W, R.H), (0, 0, 0, 0))
                 data = to_bytes(im, "PNG", q.get("w", [None])[0])
             return self._bin(data, "image/png")
+        if u.path == "/api/host":
+            cid = q.get("char", [""])[0]
+            try:
+                t = float(q.get("t", ["0"])[0])
+                if not math.isfinite(t):
+                    raise ValueError("t is not a number")
+                with State.lock:
+                    R = vlog_renderer()
+                    if cid not in R.P["characters"] or not R.host(cid):
+                        return self._json({"ok": False, "error": f"no layered host '{cid}'"}, 404)
+                    from PIL import Image
+                    from . import timing as T
+                    im = Image.new("RGBA", (R.W, R.H), (0, 0, 0, 0)); s = T.char_state(R.P, cid, t, T.draw_clock(R.P, t))
+                    if s and s.get("action") is None:
+                        R.draw_host(im, cid, t, s)
+                    data = to_bytes(im, "PNG", q.get("w", [None])[0])
+            except (ValueError, KeyError, TypeError, OSError, ImportError) as e:
+                return self._json({"ok": False, "error": f"{type(e).__name__}: {e}"}, 400)
+            return self._bin(data, "image/png")
         if u.path == "/api/frame":
             t = float(q.get("t", ["0"])[0])
             with State.lock:
@@ -191,7 +217,9 @@ class H(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        u = urlparse(self.path); q = parse_qs(u.query)
+        u = urlparse(self.path); q = parse_qs(u.query); origin = self.headers.get("Origin")
+        if origin and urlparse(origin).netloc != self.headers.get("Host"):      # another web page must not drive the editor
+            return self._json({"ok": False, "error": "cross-site request refused"}, 403)
         try:
             if u.path == "/api/project":
                 P = json.loads(self._body().decode("utf-8"))
@@ -201,13 +229,21 @@ class H(SimpleHTTPRequestHandler):
                 src = os.path.join(State.root, "project.json")
                 if os.path.exists(src):
                     shutil.copy2(src, os.path.join(bk, time.strftime("project_%Y%m%d_%H%M%S.json")))
-                prj.save(State.root, P)
+                prj.save(State.root, P); State.vlogP = None; forget()
                 return self._json({"ok": True})
             if u.path == "/api/vlog/state":
                 P = json.loads(self._body().decode("utf-8"))
+                if not isinstance(P, dict) or not isinstance(P.get("characters"), dict):
+                    return self._json({"ok": False, "error": "not a project"}, 400)
+                stamp = []                                    # layers retouched or rebuilt while the editor is open
+                for C in P["characters"].values():
+                    ho = C.get("host") if isinstance(C, dict) else None; rig = ho.get("rig") if isinstance(ho, dict) else None
+                    if rig and isinstance(rig, str):
+                        d = os.path.dirname(inside(rig))
+                        stamp += [(e.name, e.stat().st_mtime_ns) for e in sorted(os.scandir(d), key=lambda e: e.name)] if os.path.isdir(d) else []
                 with State.lock:
                     State.vlogP = P
-                    State.rev = hashlib.md5(json.dumps(P, sort_keys=True).encode()).hexdigest()[:12]
+                    State.rev = hashlib.md5((json.dumps(P, sort_keys=True) + str(stamp)).encode()).hexdigest()[:12]
                 return self._json({"ok": True, "rev": State.rev})
             if u.path == "/api/track":
                 from .track import run as track_run
@@ -234,6 +270,7 @@ class H(SimpleHTTPRequestHandler):
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 with open(dst, "wb") as f:
                     f.write(self._body())
+                forget()
                 return self._json({"ok": True, "path": os.path.relpath(dst, State.root).replace("\\", "/")})
             if u.path == "/api/analyze":
                 from .audio import analyze
@@ -250,14 +287,14 @@ class H(SimpleHTTPRequestHandler):
                 lead = float(q.get("lead", ["1.0"])[0])
                 gap = float(q.get("gap", ["0.35"])[0])
                 tail = float(q.get("tail", ["1.5"])[0])
-                P = audio_build(State.root, auto_layout=layout, lead=lead, gap=gap, tail=tail, blinks=blinks)
+                P = audio_build(State.root, auto_layout=layout, lead=lead, gap=gap, tail=tail, blinks=blinks); State.vlogP = None; forget()
                 return self._json({"ok": True, "project": P})
             if u.path == "/api/render":
                 if State.job["running"]:
                     return self._json({"ok": False, "error": "busy"}, 409)
                 threading.Thread(target=run_job, args=(int(q.get("fps", ["60"])[0]), q.get("vertical", ["0"])[0] == "1"), daemon=True).start()
                 return self._json({"ok": True})
-        except (ValueError, KeyError) as e:
+        except (ValueError, KeyError, OSError) as e:
             return self._json({"ok": False, "error": str(e)}, 400)
         self.send_error(404)
 

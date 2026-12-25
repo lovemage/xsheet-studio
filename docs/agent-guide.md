@@ -14,6 +14,9 @@
 ### 2. 用範例模板批次出片
 > 「請用 `xsheet-studio` 的 `examples/milk-tea` 專案，幫我把劇本 `s1` 到 `s4` 各自輸出 16:9 橫式和 9:16 直式兩個版本，檔案放到 `examples/milk-tea/out/`。」
 
+### 3. 用 Nano Banana 3 做分層主持人
+> 「請先閱讀 `docs/host-mode.md`，參考 `examples/host-demo` 的 `shots.json`，幫我的專案做一個新主持人：＿＿（描述角色）。先用 `gen` 生出基礎圖給我看，我確認後再生其他圖。`host-build` 完成後打開 `out/host_<id>.png` 檢查每一隻手和邊緣，有問題的圖用 `--redo` 重畫。需要付費的 `--yes` 先問我。」
+
 ---
 
 ## 二、三種 Agent 操作模式
@@ -115,3 +118,5 @@ const report = await page.evaluate(async () => {
 ## English Quick Reference
 
 See [AGENTS.md](../AGENTS.md) at the repository root for the compact English specification of all CLI commands, REST endpoints, `window.__xsheet` methods, and `data-testid` selectors.
+
+Layered host prompt: "Read `docs/host-mode.en.md`. Using `examples/host-demo` as the template, make a new host for my project: ___. Draw the base picture first and show it to me before the other shots. After `host-build`, open `out/host_<id>.png`, check every hand and edge, and redraw bad shots with `--redo`. Ask before anything that needs `--yes`."

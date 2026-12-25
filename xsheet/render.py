@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
 
 from . import project as prj, timing as T, motion as M
-from . import plate as PL, track as TK, relight as RL, live as LV
+from . import plate as PL, track as TK, relight as RL, live as LV, host as HO
 from .prng import mulberry32
 
 
@@ -166,6 +166,21 @@ class Renderer:
         if key not in self.cache:
             self.cache[key] = LV.Live(self, cid)
         return self.cache[key]
+
+    def host(self, cid):
+        """the layered host of a character with "host": {"rig": ...} (xsheet/host.py), or None"""
+        if not HO.enabled(self.P["characters"][cid]):
+            return None
+        key = ("host", cid)
+        if key not in self.cache:
+            self.cache[key] = HO.Host(self, cid)
+        return self.cache[key]
+
+    def host_sprite(self, cid, t, rest=False):
+        """-> (tinted picture of the host at t, how far up-left of x / y it is pasted)"""
+        im, pad = self.host(cid).frame(t, rest)
+        L = self.P["light"]
+        return tint(im, L["rgb"], L["amount"]), pad
 
     def cel(self, cid, name):
         C = self.P["characters"][cid]
@@ -579,6 +594,8 @@ class Renderer:
         s = T.char_state(self.P, cid, t, td)
         if s and cel_override and cel_override in C["cels"]:
             s = {**s, "cel": cel_override}
+        if s and s.get("action") is None and self.host(cid):  # layered host: breath, nod, face and arms are its own
+            return self.draw_host(f, cid, t, s, rest=bool(cel_override))
         if not s or s["cel"] not in C["cels"] or not os.path.exists(self.path(C["cels"][s["cel"]])):
             return
         im, (sax, say) = self.cel(cid, s["cel"])
@@ -635,6 +652,20 @@ class Renderer:
             return self.draw_tremble(f, im, px, py, tr, t)
         self.paste(f, im, px, py)
 
+    def draw_host(self, f, cid, t, s, rest=False):
+        C = self.P["characters"][cid]
+        im, pad = self.host_sprite(cid, t, rest)
+        px, py = round(C["x"] - pad), round(C["y"] - pad)
+        hue = eval_hue(C, t)
+        if abs(hue) >= 0.5:
+            im = hue_shift_rgba(im, hue)
+        if abs(s.get("sy", 1.0) - 1.0) >= 1e-3:
+            im, dx, dy = squash_im(im, bbox_anchor(im), s["sy"], C.get("squash_area", True), C.get("squash_anchor", "bottom"))
+            px = round(px + dx); py = round(py + dy)
+        if C.get("clip_y") is not None:
+            im = im.crop((0, 0, im.width, max(1, min(im.height, C["clip_y"] - py))))
+        self.paste(f, im, px, py)
+
     def idle_im(self, im, px, py, C, ip):
         """rotate / stretch the drawing about its waist pivot (idle.pivot_y in drawing px), shift by dx"""
         deg, dx, sy = ip
@@ -672,6 +703,9 @@ class Renderer:
         """resting point to keep centred in the vertical frame: the figure's upper body"""
         C = self.P["characters"][cid]; base = T.base_cel(C)
         if not base or not os.path.exists(self.path(C["cels"][base])):
+            if self.host(cid):                               # layered host without preview cels: its neck
+                p = self.host(cid).rig.J["pivots"]["neck"]; s = float(C.get("scale", 1.0))
+                return C["x"] + p[0] * s, C["y"] + p[1] * s
             return C["x"], self.H / 2
         im, _ = self.cel(cid, base)
         a = np.asarray(im.getchannel("A")) > 128; ys, xs = np.nonzero(a)

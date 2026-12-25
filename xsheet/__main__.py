@@ -11,6 +11,13 @@
   audit  <video.mp4> [--crop x,y,w,h] [--deshake] [--plot png] [--json]   motion curve: constant-speed plateaus, short holds
   audit  <project> [--times T ...] [--json]  code checks: area kept in squash, jump arcs, same render twice (hash)
 
+  Nano Banana 3 hosts and motion sheets (docs/host-mode.md; needs opencv: pip install -r requirements-vlog.txt)
+  gen    <project> --char ID [--only SHOT ...] [--backend agy|gemini|print]   draw the shots of shots.json (base picture -> edits)
+  host-build <project> --char ID     raw shots -> aligned layers, rig.json, contact sheet; registers the host in project.json
+  pose-sheet <out.png> --actions walk:8 jump:4 wave:4   stick-figure grid that tells the image AI every pose
+  sheet  <project> --char ID --src sheet.png --grid 4x4 --actions walk:8 jump:4 wave:4   one picture / GIF -> aligned cels + actions
+  layers <picture> --names "back hair" "body" --yes     Gemini API layer decomposition (transparent full-canvas PNGs)
+
   vlog mode (live-action plate + drawn character; needs: pip install -r requirements-vlog.txt)
   track  <project> [--sigma 0.8] [--debug-video out/track_debug.mp4]   measure the camera move of the plate
   mask   <project> --mode sky|dark|poly|rembg|magenta [--src p.png@t] [--id ID] [--region y0,y1] [--thresh 0.72]   cut layers out of the plate
@@ -63,6 +70,23 @@ def main(argv=None):
     s.add_argument("--json", action="store_true", dest="as_json")
     s = sub.add_parser("live-check", help="your own character + live motion: overlay of what moves, suggested settings")
     s.add_argument("project"); s.add_argument("--char", default=None); s.add_argument("--pose", default=None)
+    s = sub.add_parser("gen", help="draw a character's shots with Nano Banana 3 (agy / Gemini API) or print the prompts")
+    s.add_argument("project"); s.add_argument("--char", required=True); s.add_argument("--only", nargs="+")
+    s.add_argument("--backend", choices=["agy", "gemini", "print"], default="agy"); s.add_argument("--size", choices=["1K", "2K", "4K"], default="1K", help="gemini only")
+    s.add_argument("--paste", default=None, metavar="SHOT", help="take the picture on the clipboard as this shot")
+    s.add_argument("--redo", action="store_true"); s.add_argument("--yes", action="store_true", help="gemini: accept the cost"); s.add_argument("--jobs", type=int, default=4)
+    s = sub.add_parser("layers", help="Gemini API: split one picture into full-canvas transparent layers")
+    s.add_argument("picture"); s.add_argument("--names", nargs="+", required=True); s.add_argument("--out", default=None)
+    s.add_argument("--size", choices=["1K", "2K", "4K"], default="2K"); s.add_argument("--aspect", default=None); s.add_argument("--yes", action="store_true")
+    s = sub.add_parser("host-build", help="raw shots -> layers + rig.json + contact sheet")
+    s.add_argument("project"); s.add_argument("--char", required=True)
+    s = sub.add_parser("pose-sheet", help="stick-figure pose grid to use as reference picture 1")
+    s.add_argument("out"); s.add_argument("--actions", nargs="+", required=True, metavar="NAME:N"); s.add_argument("--cols", type=int, default=4); s.add_argument("--cell", type=int, default=512)
+    s = sub.add_parser("sheet", help="cut a motion sheet, GIF or clip into aligned cels and register the actions")
+    s.add_argument("project"); s.add_argument("--char", required=True); s.add_argument("--src", required=True)
+    s.add_argument("--grid", default="4x4", help="COLSxROWS (pictures only)"); s.add_argument("--actions", nargs="+", required=True, metavar="NAME:N")
+    s.add_argument("--height", type=int, default=900, help="figure height in the cels, px"); s.add_argument("--hold", type=int, default=1)
+    s.add_argument("--once", nargs="*", default=[], help="actions that do not loop"); s.add_argument("--air", nargs="*", default=[], help="actions whose feet leave the ground (keep the drawn height)")
     a = ap.parse_args(argv)
 
     if a.cmd == "serve":
@@ -113,6 +137,24 @@ def main(argv=None):
             print("OK" if res["ok"] else f"FAILED ({len(res['errors'])} errors)")
         if not res["ok"]:
             sys.exit(1)
+    elif a.cmd == "gen":
+        from .gen import run, paste
+        if a.paste:
+            paste(a.project, a.char, a.paste)
+        elif run(a.project, a.char, a.only, a.backend, a.size, a.redo, a.yes, a.jobs):
+            sys.exit(1)
+    elif a.cmd == "layers":
+        from .gen import split_layers
+        split_layers(a.picture, a.names, a.out, a.size, a.aspect, a.yes)
+    elif a.cmd == "host-build":
+        from .host_build import build as host_build
+        host_build(a.project, a.char)
+    elif a.cmd == "pose-sheet":
+        from .sheet import pose_sheet
+        print(pose_sheet(a.out, a.actions, a.cols, a.cell))
+    elif a.cmd == "sheet":
+        from .sheet import cut
+        cut(a.project, a.char, a.src, a.grid, a.actions, a.height, a.hold, a.once, a.air)
     elif a.cmd == "live-check":
         from .live_check import check
         check(a.project, a.char, a.pose)

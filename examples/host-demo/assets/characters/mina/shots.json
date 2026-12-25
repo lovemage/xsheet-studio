@@ -1,0 +1,284 @@
+{
+ "aspect": "3:4",
+ "keep": "She is Mina: deep navy-blue hair, warm brown eyes, mustard-yellow bomber jacket with cream ribbed collar and cuffs, white T-shirt, blue jeans, small black headset microphone; clean TV-anime cel style with even dark outlines, flat colours and one hard-edged shadow tone; one solid flat pure green (#00FF00) background with no gradient, no shadow, no text, no symbols.",
+ "shots": {
+  "base": {
+   "prompt": "Original character design for a cartoon presenter, not based on any existing character. Mina, an adult woman about 25 years old: deep navy-blue hair with straight bangs that end above the eyebrows, and two long low twintails tied with coral-red bands, one falling on each side well clear of the face and shoulders; warm brown eyes; mustard-yellow bomber jacket with cream ribbed collar and cuffs over a plain white T-shirt; a small black headset microphone. Friendly closed-mouth smile, eyes open. Front view, looking at the viewer, head upright, shown from the hips up, centred, with an empty margin above the head and on both sides. Both arms hang straight down at her sides, clearly separated from the hands to the hips, both hands visible with five fingers each. Clean Japanese TV-anime cel style: even dark outlines, flat colours, one hard-edged shadow tone. One solid flat pure green (#00FF00) background with no gradient, no shadow, no text, no symbols. No green anywhere on the character."
+  },
+  "notails": {
+   "ref": [
+    "base"
+   ],
+   "do": "both long low twintails and their red hair bands are removed completely. Draw the jacket shoulders, collar and chest that were behind them. The hair on the head, the bangs and the short side locks framing the face stay exactly as they are."
+  },
+  "noarms": {
+   "ref": [
+    "notails"
+   ],
+   "do": "both arms are removed completely, sleeves, cuffs and hands included, as if she were a cut-out puppet whose arms are a separate layer. The jacket body ends in a clean, closed outline at the shoulder and down the side seam, and the plain green background shows where the arms were."
+  },
+  "plate": {
+   "ref": [
+    "noarms"
+   ],
+   "do": "the straight bangs over the forehead are removed. Draw the bare forehead in the same skin colour up to a simple hairline near the top of the head. Eyes, eyebrows, the rest of the hair and everything else stay exactly as they are."
+  },
+  "eyes_half": {
+   "ref": [
+    "base"
+   ],
+   "do": "both eyes are half closed, in the middle of a blink: the upper eyelids have come down over the upper half of each iris. Mouth unchanged. Bangs, hair, headset, head outline and everything else do not change."
+  },
+  "eyes_closed": {
+   "ref": [
+    "base"
+   ],
+   "do": "both eyes are fully closed in a calm normal blink: each eye is one dark lash line curving gently DOWNWARD, placed where the lower eyelid was, with plain skin above it. Mouth unchanged. Bangs, hair, headset, head outline and everything else do not change."
+  },
+  "mouth_s": {
+   "ref": [
+    "base"
+   ],
+   "do": "her mouth is open just a little, a small narrow oval as when saying a soft 'uh'. Eyes unchanged. Bangs, hair, headset, head outline and everything else do not change."
+  },
+  "mouth_mid": {
+   "ref": [
+    "base"
+   ],
+   "do": "her mouth is half open, talking, a medium rounded shape with a dark red inside. Eyes unchanged. Bangs, hair, headset, head outline and everything else do not change."
+  },
+  "mouth_wide": {
+   "ref": [
+    "base"
+   ],
+   "do": "her mouth is wide open, saying a clear 'ah', with the upper teeth as one white strip and a pink tongue. The chin does not move. Eyes unchanged. Bangs, hair, headset, head outline and everything else do not change."
+  },
+  "mouth_o": {
+   "ref": [
+    "base"
+   ],
+   "do": "her lips form a small round 'oh' shape, dark inside. Eyes unchanged. Bangs, hair, headset, head outline and everything else do not change."
+  },
+  "mouth_e": {
+   "ref": [
+    "base"
+   ],
+   "do": "her mouth is open in a wide flat 'ee' shape showing the teeth as one simple white strip. Eyes unchanged. Bangs, hair, headset, head outline and everything else do not change."
+  },
+  "face_laugh": {
+   "ref": [
+    "base"
+   ],
+   "do": "her expression is a big happy laugh: both eyes closed into arcs curving UPWARD, mouth wide open in a smile, light blush. Bangs, hair, headset, head outline and everything else do not change."
+  },
+  "face_surprised": {
+   "ref": [
+    "base"
+   ],
+   "do": "her expression is surprised: eyebrows raised, both eyes opened very wide with smaller irises, mouth a small open oval. Bangs, hair, headset, head outline and everything else do not change."
+  },
+  "raise1": {
+   "ref": [
+    "notails"
+   ],
+   "do": "her right arm (the arm on the LEFT side of the image) is starting to lift: the elbow is slightly bent and the forearm points out to the left side, with the relaxed open hand at waist height. The other arm hangs down exactly as in the original. Head, face, hair, jacket body and legs do not move. Each hand has five fingers."
+  },
+  "raise2": {
+   "ref": [
+    "notails"
+   ],
+   "do": "her right arm (the arm on the LEFT side of the image) is half raised: the elbow is bent and the forearm points up and out to the left side, with the relaxed hand at chest height, well clear of the body. The other arm hangs down exactly as in the original. Head, face, hair, jacket body and legs do not move. Each hand has five fingers."
+  },
+  "wave": {
+   "ref": [
+    "notails"
+   ],
+   "do": "her right arm (the arm on the LEFT side of the image) is raised and waves hello: the elbow is bent, the open hand is beside her head at face height, well clear of the hair, palm to the viewer, fingers spread. The other arm hangs down exactly as in the original. Head, face, hair, jacket body and legs do not move. Each hand has five fingers."
+  },
+  "point_up": {
+   "ref": [
+    "notails"
+   ],
+   "do": "her right arm (the arm on the LEFT side of the image) is raised with the index finger pointing straight up, the hand at face height, well clear of the hair, the other fingers folded. The other arm hangs down exactly as in the original. Head, face, hair, jacket body and legs do not move. Each hand has five fingers."
+  },
+  "thumbs_up": {
+   "ref": [
+    "notails"
+   ],
+   "do": "her right arm (the arm on the LEFT side of the image) is bent and gives a thumbs-up at chest height, out to the left side of the body, clear of the jacket. The other arm hangs down exactly as in the original. Head, face, hair, jacket body and legs do not move. Each hand has five fingers."
+  },
+  "present": {
+   "ref": [
+    "notails"
+   ],
+   "do": "both arms are bent at the elbows, both forearms pointing outward to the sides, open hands with the palms up at waist height, as if presenting something to the audience. Head, face, hair, jacket body and legs do not move. Each hand has five fingers."
+  },
+  "motion": {
+   "aspect": "1:1",
+   "ref": [
+    "ref/poses.png",
+    "base"
+   ],
+   "prompt": "Image 1 is a 4x4 pose sheet of 16 stick figures in side view facing right. Image 2 is the character Mina: copy her face, hair, headset, clothes, colours and line style exactly. Redraw image 1 as a finished animation sheet: in every cell replace the stick figure with the same full-body Mina, head to shoes, in strict side view facing right, in exactly the same pose, with head, torso, arms, hands, legs and feet at exactly the same positions as the stick figure. She has slim adult proportions, blue jeans and white sneakers, and empty hands. The YELLOW limbs are the near arm and near leg, in front of the body. The DARK BROWN limbs are the far arm and far leg, behind the body, in the same clothes only slightly darker. Rows 1 and 2 are one continuous 8-drawing walk cycle. Row 3 is a jump: crouch, take-off, top, landing. Row 4: she stands and waves one raised hand. Her twintails follow the motion a little late. Every cell has the same scale and the same foot baseline, and nothing crosses into the next cell. Clean TV-anime cel style, even dark outlines, flat colours, one hard-edged shadow tone. One solid flat pure green (#00FF00) background. No stick lines, no grid lines, no numbers, no text, no floor shadow."
+  }
+ },
+ "rig": {
+  "pivots": {
+   "neck": [
+    432,
+    432
+   ],
+   "shoulder_l": [
+    288,
+    492
+   ],
+   "shoulder_r": [
+    578,
+    492
+   ],
+   "hips": [
+    432,
+    1150
+   ]
+  },
+  "chin": 404,
+  "neck": 458,
+  "plate": "plate",
+  "hair": [
+   {
+    "id": "tail_l",
+    "kind": "tail",
+    "with": "base",
+    "without": "notails",
+    "box": [
+     230,
+     325,
+     432,
+     700
+    ],
+    "pivot": [
+     343,
+     360
+    ],
+    "reach": 290
+   },
+   {
+    "id": "tail_r",
+    "kind": "tail",
+    "with": "base",
+    "without": "notails",
+    "box": [
+     432,
+     325,
+     640,
+     700
+    ],
+    "pivot": [
+     521,
+     360
+    ],
+    "reach": 290
+   },
+   {
+    "id": "bangs",
+    "kind": "bangs",
+    "with": "noarms",
+    "without": "plate",
+    "box": [
+     335,
+     130,
+     530,
+     300
+    ],
+    "freq": 2.0
+   }
+  ],
+  "arms": {
+   "with": "notails",
+   "without": "noarms",
+   "gestures": {
+    "raise1": {
+     "side": "L",
+     "tween": true
+    },
+    "raise2": {
+     "side": "L",
+     "tween": true
+    },
+    "wave": {
+     "side": "L",
+     "via": [
+      "raise1",
+      "raise2"
+     ],
+     "wrist": [
+      190,
+      504
+     ],
+     "hand": [
+      180,
+      424
+     ],
+     "wag": {
+      "deg": 13,
+      "hz": 2.1
+     }
+    },
+    "point_up": {
+     "side": "L",
+     "via": [
+      "raise1",
+      "raise2"
+     ]
+    },
+    "thumbs_up": {
+     "side": "L",
+     "via": [
+      "raise1",
+      "raise2"
+     ]
+    },
+    "present": {
+     "side": "B"
+    }
+   }
+  },
+  "face_box": [
+   352,
+   235,
+   514,
+   405
+  ],
+  "eyes_box": [
+   352,
+   255,
+   514,
+   322
+  ],
+  "mouth_box": [
+   392,
+   338,
+   482,
+   392
+  ],
+  "eyes": {
+   "half": "eyes_half",
+   "closed": "eyes_closed"
+  },
+  "mouths": {
+   "s": "mouth_s",
+   "mid": "mouth_mid",
+   "wide": "mouth_wide",
+   "o": "mouth_o",
+   "e": "mouth_e"
+  },
+  "faces": {
+   "laugh": {
+    "shot": "face_laugh"
+   },
+   "surprised": {
+    "shot": "face_surprised"
+   }
+  }
+ }
+}

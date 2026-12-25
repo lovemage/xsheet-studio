@@ -1,7 +1,7 @@
 // Entry: load the project, wire header / transport / keyboard, run the frame loop.
 import { S, on, emit, tr, changed, pushUndo, undo, redo, select } from "./state.js";
 import { $, clamp, el } from "./util.js";
-import { spriteAsync, pending } from "./assets.js";
+import { spriteAsync, pending, forgetAll } from "./assets.js";
 import { setupStage, renderStage, resizeStage, initPointer, setExplode, setExact } from "./stage.js";
 import { drawSheet, initSheet, resizeSheet, setView } from "./timeline.js";
 import { buildPanel, refreshFiles, syncPanel, loadVariants, showTab, applyVariantById } from "./panel.js";
@@ -52,10 +52,10 @@ function toggleHelp(force) {
 }
 
 async function loadProject() {
-  S.P = normalize(await fetch("/api/project").then((r) => r.json()));
+  S.P = normalize(await fetch("/api/project").then((r) => r.json())); forgetAll();
   await refreshFiles(); await loadVariants();
   document.title = `${S.P.title} — xsheet-studio`; $("#ptitle").textContent = S.P.title;
-  setupStage();
+  setupStage(); S.t = clamp(S.t, 0, S.P.duration);
   const rels = [...Object.values(S.P.characters).flatMap((C) => Object.values(C.cels)), ...S.P.props.map((p) => p.src)];
   let n = 0; status(tr("載入圖片…", "Loading images…"));
   await Promise.all(rels.map((r) => spriteAsync(r).finally(() => status(`${tr("載入圖片", "Loading images")} ${++n}/${rels.length}`))));
@@ -85,7 +85,7 @@ async function play() {
   }
   clock = startAudio(S.t, true);
 }
-function pause() { S.playing = false; playToken++; clock = null; $("#btnPlay").textContent = "▶"; stopAudio(); }
+function pause() { S.playing = false; playToken++; clock = null; $("#btnPlay").textContent = "▶"; stopAudio(); S.need = true; }
 /* the scheduled audio belongs to the old version: restart it from the playhead after an edit */
 function restartAudio() { if (!S.playing) return; const t = S.t; pause(); S.t = t; play(); }
 export function seek(t) { const was = S.playing; if (was) pause(); S.t = clamp(t, 0, S.P.duration); S.need = true; if (was) play(); }
@@ -268,7 +268,7 @@ window.__xsheet = Object.assign(window.__xsheet || {}, {
   setAspect: (a) => { if (a !== "16:9" && a !== "9:16") return false; S.aspect = a; $("#aspect").value = a; localStorage.setItem("xsheet.aspect", a); resizeStage(); S.need = true; buildPanel(); return true; },
   applyVariant: applyVariantById,
   save,
-  reload: loadProject,
+  reload: () => { pause(); return loadProject(); },
   validate: () => fetch("/api/validate").then((r) => r.json()),
 });
 

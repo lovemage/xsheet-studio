@@ -5,6 +5,25 @@
 
 [English README](README.en.md)
 
+![XSheet Studio v2.2：為 Nano Banana 3 優化](docs/cover.png)
+
+## 最新更新：v2.2 為 Nano Banana 3 優化
+
+![分層主持人與連續動作表的實際輸出](docs/host-demo.gif)
+
+上面這段由程式渲染，沒有用影片生成模型。角色 Mina 的圖都由 Nano Banana 3 生成，原圖就在 repo 裡。
+
+- **分層主持人**：對同一張圖做幾次修改，程式就能相減出手臂、頭髮、眼睛、嘴巴等圖層。手勢會經過中間動作再落定，頭髮有彈簧，表情和嘴型各自切換。
+- **連續動作表**：一張圖畫 16 格姿勢，程式去背、對齊腳底，直接變成走路、跳躍、揮手。
+- **新指令**：`gen`、`host-build`、`pose-sheet`、`sheet`、`layers`。
+
+```bash
+pip install -r requirements-vlog.txt
+python -m xsheet serve examples/host-demo
+```
+
+完整步驟與限制：[docs/host-mode.md](docs/host-mode.md)
+
 ![editor](docs/editor.jpg)
 
 ---
@@ -103,6 +122,16 @@ xsheet-studio 只提供骨架，**素材、角色、背景、風格都是你的*
 
 眼鏡不用設定：眨眼只動「張眼／閉眼圖不一樣的像素」，兩張都黑的鏡框永遠不動。檢查完用 `python -m xsheet render <專案> --preview 1.0 2.5` 抽幾格看，再正式輸出。一鍵換主持人（`variants`）時，每個角色各自帶自己的 `live` 設定。
 
+### 15. 分層主持人與連續動作表（v2.2，Nano Banana 3）
+
+![對同一張圖的修改，以及拆出來的圖層](docs/host-layers.png)
+
+Nano Banana 3 改圖時，沒提到的線條幾乎不動（範例 18 張圖的偏移最多 0.27 px），所以兩張圖相減就是一個圖層，被擋住的地方也已經畫好。
+- **手勢**：`{"char": "mina", "gesture": "wave", "t0": 0.4, "t1": 2.7}`。`smooth` 經過中間動作，適合解釋；`snap` 俐落甩手，適合數重點。
+- **連續動作**：先用程式畫火柴人姿勢表，再請 Nano Banana 3 照著畫，一次得到 16 格。每格約 256 px，適合畫面中較小的全身角色。
+- **生圖方式**：Antigravity CLI（`agy`）、Gemini 網頁＋剪貼簿、Gemini API，或只印提示詞貼到其他生圖 AI。
+- **要注意**：Gemini API 本身沒有動畫輸出，連續動作是「一張圖畫很多格」。API 相關指令依官方文件撰寫，目前只用模擬回應測過。
+
 > 適合：對話劇、短劇、系列梗圖短片、教學角色、Vtuber 風格短片、廣告短片、雙語互動動畫。
 > 不適合單獨完成的：大幅度 3D 轉鏡或超複雜連續格鬥。這些鏡頭可以用影片模型做，之後再接進來混合剪輯。
 
@@ -191,10 +220,15 @@ python -m xsheet render my-scene --variant weather=night   # 套用模板後輸�
 python -m xsheet render my-scene --vertical            # 9:16 直式，鏡頭自動跟著說話的人
 python -m xsheet build  my-scene --layout --blinks  # 重新量台詞長度與嘴型、依序排好、產生眨眼
 python -m xsheet tts    my-scene --yes              # （選用）用 fal.ai MiniMax 生成台詞語音，需要 FAL_KEY
+python -m xsheet gen my-scene --char mina            # 用 Nano Banana 3 畫 shots.json 裡缺的圖（agy；--backend print 只印提示詞）
+python -m xsheet host-build my-scene --char mina     # 原圖 → 對齊的圖層＋檢查表，登記成分層主持人
+python -m xsheet pose-sheet poses.png --actions walk:8 jump:4 wave:4   # 火柴人姿勢表
+python -m xsheet sheet my-scene --char mini --src motion.png --grid 4x4 --actions walk:8 jump:4 wave:4   # 一張圖 → 連續動作
 python -m xsheet validate my-scene --json           # 檢查缺檔、參考與時間範圍（含 anim: 動畫原則提醒）
 python -m xsheet audit my-scene                     # 擠壓面積守恆、跳躍弧線、同一格重渲是否一致
 python -m xsheet audit my-scene/out/my-scene_30fps.mp4 --deshake --plot audit.png   # 動作曲線：抓出線性等速與太短的停頓
 python -m unittest discover -s tests                # 動畫原則與編輯器預覽一致性的自動測試
+python -m xsheet layers poster.png --names "back hair" "body" --yes   # （選用、付費）用 Gemini API 把一張圖拆成透明圖層
 ```
 
 ### AI Agent 自動化操作
@@ -226,6 +260,8 @@ AI 生成（一次）                     xsheet-studio（不限次數、本機�
 ## 範例素材
 
 `examples/milk-tea/` 的角色、背景、旗子、動物圖由 OpenAI 圖像模型（透過 Codex CLI）生成。配音使用 MiniMax speech-2.8-hd（經 fal.ai）的預設聲線。這些素材僅供示範。
+
+`examples/host-demo/` 的角色 Mina 由 Nano Banana 3 生成（Antigravity CLI 與 Gemini 網頁），背景由程式繪製。
 
 ## 授權
 
