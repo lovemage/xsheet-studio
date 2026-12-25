@@ -19,6 +19,7 @@
   GET  /api/plate-frame?i=IDX&w=1280   one plate frame (JPEG) by source frame index
   POST /api/vlog/state          the editor's current (unsaved) project -> used by /api/layer and /api/frame
   GET  /api/layer?key=K&t=T&w=1280     one rendered layer (PNG with alpha): text:<id> | mask:<id> | shadow:<char>
+  GET  /api/host?char=ID&t=T   the layered host (xsheet/host.py) alone, PNG with alpha, 64 px * scale border
   GET  /api/frame?t=T&w=1280    the exact Python frame (JPEG) — the editor's "exact preview"
   POST /api/track               run camera tracking (python -m xsheet track) -> summary
   POST /api/mask?mode=sky&id=skyline&region=0,610    make plate masks (python -m xsheet mask)"""
@@ -175,6 +176,14 @@ class H(SimpleHTTPRequestHandler):
                     from PIL import Image
                     im = Image.new("RGBA", (R.W, R.H), (0, 0, 0, 0))
                 data = to_bytes(im, "PNG", q.get("w", [None])[0])
+            return self._bin(data, "image/png")
+        if u.path == "/api/host":
+            cid = q.get("char", [""])[0]; t = float(q.get("t", ["0"])[0])
+            with State.lock:
+                R = vlog_renderer()
+                if cid not in R.P["characters"] or not R.host(cid):
+                    return self._json({"ok": False, "error": f"no layered host '{cid}'"}, 404)
+                data = to_bytes(R.host_sprite(cid, t)[0], "PNG", None)
             return self._bin(data, "image/png")
         if u.path == "/api/frame":
             t = float(q.get("t", ["0"])[0])

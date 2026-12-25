@@ -1,0 +1,625 @@
+{
+ "format": "xsheet-studio/1",
+ "title": "Host demo - a layered host and a motion sheet",
+ "fps": 12,
+ "size": [
+  1920,
+  1080
+ ],
+ "duration": 12.0,
+ "background": "assets/bg/studio.png",
+ "light": {
+  "rgb": [
+   255,
+   255,
+   255
+  ],
+  "amount": 0.0
+ },
+ "look": {
+  "golden_gain": [
+   1,
+   1,
+   1
+  ],
+  "dusk_gain": [
+   1,
+   1,
+   1
+  ]
+ },
+ "subtitles": {
+  "show": true,
+  "size": 50,
+  "size2": 34,
+  "margin": 46
+ },
+ "lipsync": {
+  "rate": 30
+ },
+ "characters": {
+  "mini": {
+   "name": "Mina (motion sheet)",
+   "x": 330,
+   "y": 460,
+   "scale": 1.0,
+   "z": 30,
+   "breath": {
+    "amp": 0
+   },
+   "actions": {
+    "wave": {
+     "hold": 2,
+     "frames": [
+      "wave_01",
+      "wave_02",
+      "wave_03",
+      "wave_04"
+     ],
+     "loop": true,
+     "align": "topleft",
+     "breath": false
+    },
+    "jump": {
+     "timing": [
+      3,
+      2,
+      3,
+      3
+     ],
+     "frames": [
+      "jump_01",
+      "jump_02",
+      "jump_03",
+      "jump_04"
+     ],
+     "hold": 1,
+     "loop": false,
+     "align": "topleft",
+     "breath": false
+    },
+    "walk": {
+     "frames": [
+      "walk_01",
+      "walk_02",
+      "walk_03",
+      "walk_04",
+      "walk_05",
+      "walk_06",
+      "walk_07",
+      "walk_08"
+     ],
+     "hold": 1,
+     "loop": true,
+     "align": "topleft",
+     "breath": false
+    }
+   },
+   "cels": {
+    "walk_01": "assets/characters/mini/motion/walk_01.png",
+    "walk_02": "assets/characters/mini/motion/walk_02.png",
+    "walk_03": "assets/characters/mini/motion/walk_03.png",
+    "walk_04": "assets/characters/mini/motion/walk_04.png",
+    "walk_05": "assets/characters/mini/motion/walk_05.png",
+    "walk_06": "assets/characters/mini/motion/walk_06.png",
+    "walk_07": "assets/characters/mini/motion/walk_07.png",
+    "walk_08": "assets/characters/mini/motion/walk_08.png",
+    "jump_01": "assets/characters/mini/motion/jump_01.png",
+    "jump_02": "assets/characters/mini/motion/jump_02.png",
+    "jump_03": "assets/characters/mini/motion/jump_03.png",
+    "jump_04": "assets/characters/mini/motion/jump_04.png",
+    "wave_01": "assets/characters/mini/motion/wave_01.png",
+    "wave_02": "assets/characters/mini/motion/wave_02.png",
+    "wave_03": "assets/characters/mini/motion/wave_03.png",
+    "wave_04": "assets/characters/mini/motion/wave_04.png"
+   }
+  },
+  "mina": {
+   "name": "Mina (layered host)",
+   "x": 908,
+   "y": 22,
+   "scale": 1.0,
+   "z": 60,
+   "breath": {
+    "amp": 0
+   },
+   "blink_auto": {
+    "talking": true
+   },
+   "nod": {
+    "amp": 0,
+    "min_gap": 0.8
+   },
+   "host": {
+    "move": "smooth",
+    "rig": "assets/characters/mina/rig/rig.json"
+   },
+   "cels": {
+    "stand_closed": "assets/characters/mina/cels/stand_closed.png",
+    "stand_half": "assets/characters/mina/cels/stand_half.png",
+    "stand_open": "assets/characters/mina/cels/stand_open.png",
+    "stand_blink": "assets/characters/mina/cels/stand_blink.png",
+    "laugh_closed": "assets/characters/mina/cels/laugh_closed.png",
+    "surprised_closed": "assets/characters/mina/cels/surprised_closed.png",
+    "gesture_wave": "assets/characters/mina/cels/gesture_wave.png",
+    "gesture_point_up": "assets/characters/mina/cels/gesture_point_up.png",
+    "gesture_thumbs_up": "assets/characters/mina/cels/gesture_thumbs_up.png",
+    "gesture_present": "assets/characters/mina/cels/gesture_present.png"
+   },
+   "faces": {
+    "default": {
+     "closed": "stand_closed",
+     "half": "stand_half",
+     "open": "stand_open",
+     "blink": "stand_blink"
+    },
+    "laugh": {
+     "closed": "laugh_closed"
+    },
+    "surprised": {
+     "closed": "surprised_closed"
+    }
+   }
+  }
+ },
+ "clips": [
+  {
+   "char": "mina",
+   "gesture": "wave",
+   "t0": 0.4,
+   "t1": 2.7
+  },
+  {
+   "char": "mina",
+   "gesture": "point_up",
+   "t0": 3.3,
+   "t1": 5.4,
+   "move_style": "snap"
+  },
+  {
+   "char": "mina",
+   "gesture": "present",
+   "t0": 6.0,
+   "t1": 8.4
+  },
+  {
+   "char": "mina",
+   "face": "surprised",
+   "t0": 8.6,
+   "t1": 9.4
+  },
+  {
+   "char": "mina",
+   "gesture": "thumbs_up",
+   "t0": 9.6,
+   "t1": 12.0,
+   "move_style": "snap"
+  },
+  {
+   "char": "mina",
+   "face": "laugh",
+   "t0": 11.0,
+   "t1": 12.0
+  },
+  {
+   "char": "mini",
+   "action": "walk",
+   "t0": 3.2,
+   "t1": 4.7,
+   "move": {
+    "from": [
+     -780,
+     0
+    ],
+    "to": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "char": "mini",
+   "action": "wave",
+   "t0": 4.7,
+   "t1": 6.3
+  },
+  {
+   "char": "mini",
+   "action": "jump",
+   "t0": 6.3,
+   "t1": 7.2
+  },
+  {
+   "char": "mini",
+   "action": "wave",
+   "t0": 7.2,
+   "t1": 8.2
+  },
+  {
+   "char": "mini",
+   "action": "walk",
+   "t0": 8.2,
+   "t1": 11.6,
+   "move": {
+    "from": [
+     0,
+     0
+    ],
+    "to": [
+     1768,
+     0
+    ]
+   }
+  }
+ ],
+ "dialogue": [
+  {
+   "id": "L1",
+   "char": "mina",
+   "text": "Hi! I'm Mina, a host made of layers.",
+   "text2": "嗨！我是 Mina，由圖層組成的主持人。",
+   "t": 0.9,
+   "dur": 2.1,
+   "cues": [
+    [
+     0.0,
+     "half"
+    ],
+    [
+     0.13,
+     "half"
+    ],
+    [
+     0.19,
+     "open"
+    ],
+    [
+     0.36,
+     "half"
+    ],
+    [
+     0.43,
+     "half"
+    ],
+    [
+     0.54,
+     "closed"
+    ],
+    [
+     0.64,
+     "open"
+    ],
+    [
+     0.84,
+     "half"
+    ],
+    [
+     0.91,
+     "open"
+    ],
+    [
+     1.06,
+     "half"
+    ],
+    [
+     1.11,
+     "half"
+    ],
+    [
+     1.24,
+     "closed"
+    ],
+    [
+     1.3,
+     "open"
+    ],
+    [
+     1.47,
+     "half"
+    ],
+    [
+     1.54,
+     "half"
+    ],
+    [
+     1.65,
+     "half"
+    ],
+    [
+     1.75,
+     "open"
+    ],
+    [
+     1.95,
+     "closed"
+    ],
+    [
+     1.98,
+     "closed"
+    ]
+   ]
+  },
+  {
+   "id": "L2",
+   "char": "mina",
+   "text": "One picture gives sixteen poses.",
+   "text2": "一張圖就有十六格連續動作。",
+   "t": 3.4,
+   "dur": 2.1,
+   "cues": [
+    [
+     0.0,
+     "half"
+    ],
+    [
+     0.13,
+     "half"
+    ],
+    [
+     0.19,
+     "open"
+    ],
+    [
+     0.36,
+     "half"
+    ],
+    [
+     0.43,
+     "half"
+    ],
+    [
+     0.54,
+     "closed"
+    ],
+    [
+     0.64,
+     "open"
+    ],
+    [
+     0.84,
+     "half"
+    ],
+    [
+     0.91,
+     "open"
+    ],
+    [
+     1.06,
+     "half"
+    ],
+    [
+     1.11,
+     "half"
+    ],
+    [
+     1.24,
+     "closed"
+    ],
+    [
+     1.3,
+     "open"
+    ],
+    [
+     1.47,
+     "half"
+    ],
+    [
+     1.54,
+     "half"
+    ],
+    [
+     1.65,
+     "half"
+    ],
+    [
+     1.75,
+     "open"
+    ],
+    [
+     1.95,
+     "closed"
+    ],
+    [
+     1.98,
+     "closed"
+    ]
+   ]
+  },
+  {
+   "id": "L3",
+   "char": "mina",
+   "text": "Arms, hair and face all move on their own.",
+   "text2": "手臂、頭髮、臉，各自都能動。",
+   "t": 6.0,
+   "dur": 2.3,
+   "cues": [
+    [
+     0.0,
+     "half"
+    ],
+    [
+     0.13,
+     "half"
+    ],
+    [
+     0.19,
+     "open"
+    ],
+    [
+     0.36,
+     "half"
+    ],
+    [
+     0.43,
+     "half"
+    ],
+    [
+     0.54,
+     "closed"
+    ],
+    [
+     0.64,
+     "open"
+    ],
+    [
+     0.84,
+     "half"
+    ],
+    [
+     0.91,
+     "open"
+    ],
+    [
+     1.06,
+     "half"
+    ],
+    [
+     1.11,
+     "half"
+    ],
+    [
+     1.24,
+     "closed"
+    ],
+    [
+     1.3,
+     "open"
+    ],
+    [
+     1.47,
+     "half"
+    ],
+    [
+     1.54,
+     "half"
+    ],
+    [
+     1.65,
+     "half"
+    ],
+    [
+     1.75,
+     "open"
+    ],
+    [
+     1.95,
+     "closed"
+    ],
+    [
+     2.02,
+     "open"
+    ],
+    [
+     2.17,
+     "half"
+    ],
+    [
+     2.18,
+     "closed"
+    ]
+   ]
+  },
+  {
+   "id": "L4",
+   "char": "mina",
+   "text": "So every change is free!",
+   "text2": "所以之後怎麼改都免費！",
+   "t": 9.7,
+   "dur": 1.7,
+   "cues": [
+    [
+     0.0,
+     "half"
+    ],
+    [
+     0.13,
+     "half"
+    ],
+    [
+     0.19,
+     "open"
+    ],
+    [
+     0.36,
+     "half"
+    ],
+    [
+     0.43,
+     "half"
+    ],
+    [
+     0.54,
+     "closed"
+    ],
+    [
+     0.64,
+     "open"
+    ],
+    [
+     0.84,
+     "half"
+    ],
+    [
+     0.91,
+     "open"
+    ],
+    [
+     1.06,
+     "half"
+    ],
+    [
+     1.11,
+     "half"
+    ],
+    [
+     1.24,
+     "closed"
+    ],
+    [
+     1.3,
+     "open"
+    ],
+    [
+     1.47,
+     "half"
+    ],
+    [
+     1.58,
+     "closed"
+    ]
+   ]
+  }
+ ],
+ "blinks": [
+  {
+   "char": "mina",
+   "t": 0.25,
+   "frames": 2
+  },
+  {
+   "char": "mina",
+   "t": 2.9,
+   "frames": 2
+  },
+  {
+   "char": "mina",
+   "t": 5.6,
+   "frames": 2
+  },
+  {
+   "char": "mina",
+   "t": 7.4,
+   "frames": 2
+  },
+  {
+   "char": "mina",
+   "t": 9.45,
+   "frames": 2
+  },
+  {
+   "char": "mina",
+   "t": 10.6,
+   "frames": 2
+  }
+ ]
+}

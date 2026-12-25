@@ -62,6 +62,14 @@ Same canvas size and scale, feet on the same baseline, transparent background.
 
 For walk cycles, set the action's alignment to "feet, averaged" so the body doesn't bob between drawings.
 
+## Nano Banana 3: layered hosts and 16-pose sheets
+
+- **Change one thing per edit**, and say that every other line keeps its place and size. First remove what is in front (twintails → arms → bangs), then add gestures.
+- Flat `#00FF00` background without gradient or shadow. Keep hands clear of hair and body so they cut out cleanly.
+- For a motion sheet attach two pictures: image 1 the stick figures from `pose-sheet`, image 2 the character.
+
+Steps and prompts to copy: [host-mode.en.md](host-mode.en.md), [shots.json](../examples/host-demo/assets/characters/mina/shots.json)
+
 ## Backgrounds
 
 - No people in the background.

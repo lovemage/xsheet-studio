@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageChops
 
 from . import project as prj, timing as T, motion as M
-from . import plate as PL, track as TK, relight as RL, live as LV
+from . import plate as PL, track as TK, relight as RL, live as LV, host as HO
 from .prng import mulberry32
 
 
@@ -166,6 +166,21 @@ class Renderer:
         if key not in self.cache:
             self.cache[key] = LV.Live(self, cid)
         return self.cache[key]
+
+    def host(self, cid):
+        """the layered host of a character with "host": {"rig": ...} (xsheet/host.py), or None"""
+        if not HO.enabled(self.P["characters"][cid]):
+            return None
+        key = ("host", cid)
+        if key not in self.cache:
+            self.cache[key] = HO.Host(self, cid)
+        return self.cache[key]
+
+    def host_sprite(self, cid, t, rest=False):
+        """-> (tinted picture of the host at t, how far up-left of x / y it is pasted)"""
+        im, pad = self.host(cid).frame(t, rest)
+        L = self.P["light"]
+        return tint(im, L["rgb"], L["amount"]), pad
 
     def cel(self, cid, name):
         C = self.P["characters"][cid]
@@ -581,6 +596,8 @@ class Renderer:
             s = {**s, "cel": cel_override}
         if not s or s["cel"] not in C["cels"] or not os.path.exists(self.path(C["cels"][s["cel"]])):
             return
+        if s.get("action") is None and self.host(cid):  # layered host: breath, nod, face and arms are its own
+            return self.draw_host(f, cid, t, s, rest=bool(cel_override))
         im, (sax, say) = self.cel(cid, s["cel"])
         lv = self.live(cid) if s.get("action") is None and not s["flip"] else None
         if lv and not cel_override:                   # live: morphed mouth / eyes on the closed drawing of this pose
@@ -633,6 +650,20 @@ class Renderer:
         tr = next((x for x in C.get("tremble") or [] if x.get("t0", 0) <= t < x.get("t1", 0)), None)
         if tr:
             return self.draw_tremble(f, im, px, py, tr, t)
+        self.paste(f, im, px, py)
+
+    def draw_host(self, f, cid, t, s, rest=False):
+        C = self.P["characters"][cid]
+        im, pad = self.host_sprite(cid, t, rest)
+        px, py = round(C["x"] - pad), round(C["y"] - pad)
+        hue = eval_hue(C, t)
+        if abs(hue) >= 0.5:
+            im = hue_shift_rgba(im, hue)
+        if abs(s.get("sy", 1.0) - 1.0) >= 1e-3:
+            im, dx, dy = squash_im(im, bbox_anchor(im), s["sy"], C.get("squash_area", True), C.get("squash_anchor", "bottom"))
+            px = round(px + dx); py = round(py + dy)
+        if C.get("clip_y") is not None:
+            im = im.crop((0, 0, im.width, max(1, min(im.height, C["clip_y"] - py))))
         self.paste(f, im, px, py)
 
     def idle_im(self, im, px, py, C, ip):

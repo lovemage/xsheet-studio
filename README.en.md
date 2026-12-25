@@ -5,6 +5,25 @@ Stop re-rolling video models: characters, sets, light, weather, blocking and eve
 
 [中文說明](README.md)
 
+![XSheet Studio v2.2: optimized for Nano Banana 3](docs/cover.png)
+
+## What's new: v2.2, optimized for Nano Banana 3
+
+![real output: a layered host and a motion sheet](docs/host-demo.gif)
+
+This clip is rendered by code, with no video model. Every picture of Mina was generated with Nano Banana 3, and the originals are in the repo.
+
+- **Layered host**: make a few edits of one picture and the code subtracts them into arm, hair, eye and mouth layers. Gestures pass through drawn in-betweens, hair hangs on springs, and faces and mouths change on their own.
+- **Motion sheet**: one picture holds 16 poses. The code keys them, lines up the feet and turns them into walk, jump and wave actions.
+- **New commands**: `gen`, `host-build`, `pose-sheet`, `sheet`, `layers`.
+
+```bash
+pip install -r requirements-vlog.txt
+python -m xsheet serve examples/host-demo
+```
+
+Every step and the limits: [docs/host-mode.en.md](docs/host-mode.en.md)
+
 ![editor](docs/editor.jpg)
 
 ---
@@ -104,6 +123,16 @@ Any character can be swapped in without code. Live motion (smooth blinks / mouth
 
 Glasses need nothing: blinks only change pixels that differ between the open / closed drawings, so a frame that is black in both never moves. Check a few frames with `python -m xsheet render <project> --preview 1.0 2.5` before the full render. With one-click host switching (`variants`), every character keeps its own `live` block.
 
+### 15. Layered hosts and motion sheets (v2.2, Nano Banana 3)
+
+![edits of one picture, and the layers made from them](docs/host-layers.png)
+
+When Nano Banana 3 edits a picture, the lines you did not mention barely move (at most 0.27 px over the example's 18 edits). Subtracting two pictures therefore gives a clean layer, and what was hidden behind it is already painted.
+- **Gestures**: `{"char": "mina", "gesture": "wave", "t0": 0.4, "t1": 2.7}`. `smooth` passes through in-betweens, for explaining; `snap` whips the arm in, for counting points.
+- **Motion**: code draws a stick-figure pose sheet, Nano Banana 3 draws the character in every cell, and you get 16 frames at once. A cell is about 256 px, which suits a small full-body figure.
+- **Ways to generate**: Antigravity CLI (`agy`), Gemini on the web plus the clipboard, the Gemini API, or printed prompts for any other image AI.
+- **Note**: the Gemini API itself has no animation output; motion here means many poses in one picture. The API commands follow the official docs and have only been tested against fake responses so far.
+
 > Great for dialogue sketches, short comedy series, explainer characters, VTuber-style shorts, ads, and bilingual interactive episodes.
 > Not meant to do alone: big 3D camera rotations or complex continuous full-body fights — generate those shots with a video model and mix them in.
 
@@ -172,6 +201,10 @@ python -m xsheet render my-scene --variant weather=night
 python -m xsheet render my-scene --vertical            # 9:16, the camera follows the speaker
 python -m xsheet build  my-scene --layout --blinks   # re-measure lines, lay them out, make blinks
 python -m xsheet tts    my-scene --yes               # optional: fal.ai MiniMax voices (needs FAL_KEY)
+python -m xsheet gen my-scene --char mina            # draw the missing shots of shots.json with Nano Banana 3 (agy; --backend print = prompts only)
+python -m xsheet host-build my-scene --char mina     # shots -> aligned layers + contact sheet, registered as a layered host
+python -m xsheet pose-sheet poses.png --actions walk:8 jump:4 wave:4   # stick-figure pose sheet
+python -m xsheet sheet my-scene --char mini --src motion.png --grid 4x4 --actions walk:8 jump:4 wave:4   # one picture -> actions
 python -m xsheet validate my-scene --json            # verify assets, references, timing (+ 'anim:' principle hints)
 python -m xsheet audit my-scene                      # squash keeps area, jump arcs, byte-identical re-render
 python -m xsheet audit my-scene/out/my-scene_30fps.mp4 --deshake --plot audit.png   # motion curve: linear plateaus, short holds
@@ -196,6 +229,8 @@ Format reference: [docs/project-format.md](docs/project-format.md)
 ## Example assets
 
 The images in `examples/milk-tea/` were generated with an OpenAI image model (via Codex CLI). The voices are MiniMax speech-2.8-hd presets via fal.ai. They are included for demonstration.
+
+Mina in `examples/host-demo/` was generated with Nano Banana 3 (Antigravity CLI and Gemini web); the background is drawn by code.
 
 ## License
 

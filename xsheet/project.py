@@ -235,6 +235,22 @@ def validate(project_dir, P=None):
             if sfx and sfx.get("src"):
                 check_file(sfx["src"], f"character '{cid}' action '{aname}' sfx", warn=True)
 
+    gestures = {}                                     # layered hosts: gestures their rig has
+    for cid, C in chars.items():
+        rig = (C.get("host") or {}).get("rig")
+        if not rig:
+            continue
+        check_file(rig, f"character '{cid}' host rig")
+        if os.path.exists(os.path.join(root, rig)):
+            try:
+                with open(os.path.join(root, rig), encoding="utf-8") as f:
+                    J = json.load(f)
+                gestures[cid] = set(J["arms"])
+                for L in [J["body"], *J["hair"], *(e for k in ("arms", "eyes", "mouths", "faces") for e in J[k].values())]:
+                    check_file(os.path.join(os.path.dirname(rig), L["src"]).replace(os.sep, "/"), f"character '{cid}' host layer")
+            except (ValueError, KeyError, TypeError) as e:
+                errors.append(f"character '{cid}' host rig unreadable ({type(e).__name__}: {e}) - run host-build again")
+
     for i, pr in enumerate(P.get("props") or []):
         check_file(pr.get("src"), f"prop '{pr.get('id', i)}'")
 
@@ -248,6 +264,13 @@ def validate(project_dir, P=None):
                 errors.append(f"clip[{i}] references unknown action '{c['action']}' on '{cid}'")
             if "face" in c and c["face"] not in (C.get("faces") or {}):
                 errors.append(f"clip[{i}] references unknown face '{c['face']}' on '{cid}'")
+            if "gesture" in c:
+                if not (C.get("host") or {}).get("rig"):
+                    errors.append(f"clip[{i}] has a gesture, but '{cid}' is not a layered host")
+                elif cid in gestures and c["gesture"] not in gestures[cid]:
+                    errors.append(f"clip[{i}] references unknown gesture '{c['gesture']}' on '{cid}' (has: {', '.join(sorted(gestures[cid]))})")
+                if c.get("move_style") not in (None, "snap", "smooth"):
+                    errors.append(f"clip[{i}] move_style must be 'snap' or 'smooth'")
         t0, t1 = c.get("t0", 0), c.get("t1", 0)
         if t1 <= t0:
             errors.append(f"clip[{i}] has t1 ({t1}) <= t0 ({t0})")
@@ -377,6 +400,8 @@ def animation_lint(P):
             out.append(f"anim: {ctx} uses unknown ease '{name}' (falls back to linear); use one of {', '.join(M.EASES)}")
 
     for i, c in enumerate(P.get("clips") or []):
+        if c.get("gesture") and c.get("t1", 0) - c.get("t0", 0) < 0.8:
+            out.append(f"anim: clip[{i}] gesture '{c['gesture']}' lasts {c['t1'] - c['t0']:.2f}s - arriving takes 0.4 s, hold it 0.4 s more")
         mv = c.get("move")
         if not mv:
             continue

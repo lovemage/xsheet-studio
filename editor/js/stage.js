@@ -284,6 +284,9 @@ function drawChar(g, cid, t, td, hits) {
     hits.push({ kind: "char", id: cid, sp, x: px, y: py, s, flip: st.flip, maxY: C.clip_y ?? 1e9, base: [px, py] });
     return;
   }
+  let hostIm = null;                                    // layered host: the rig itself (Python) while paused, its still cels while playing
+  if (C.host && C.host.rig && C.host.enabled !== false && st.action == null && !S.playing && VL.rev)
+    hostIm = serverImage("host:" + cid, `/api/host?char=${encodeURIComponent(cid)}&t=${(Math.round(t * 60) / 60).toFixed(4)}&rev=${VL.rev}`);
   if (C.shadow && C.shadow.enabled && !S.hidden["shadow:" + cid]) {          // contact + cast shadow (server)
     const sh = layerImage("shadow:" + cid, t); if (sh) g.drawImage(sh, 0, 0, PW, PH);
   }
@@ -291,7 +294,10 @@ function drawChar(g, cid, t, td, hits) {
   if (TM) { g.save(); g.transform(TM[0], TM[3], TM[1], TM[4], TM[2] * SC, TM[5] * SC); }
   if (!S.hidden["char:" + cid]) {
     const sy = st.sy ?? 1;
-    if (Math.abs(sy - 1) >= 1e-3) {             // squash & stretch around the feet (sx = 1/sy), like render.py
+    if (hostIm) {
+      g.save(); if (C.clip_y != null) { g.beginPath(); g.rect(0, 0, PW, C.clip_y * SC); g.clip(); }
+      g.drawImage(hostIm, pyround(C.x - 64 * s) * SC, pyround(C.y - 64 * s) * SC, hostIm.width * SC, hostIm.height * SC); g.restore();
+    } else if (Math.abs(sy - 1) >= 1e-3) {             // squash & stretch around the feet (sx = 1/sy), like render.py
       const [sx, sy2] = M.squashScale(sy, C.squash_area !== false), center = C.squash_anchor === "center";
       const ax = center ? sp.w * s / 2 : st.flip ? sp.w * s - sp.ax * s : sp.ax * s, ay = center ? sp.h * s / 2 : sp.ay * s;
       g.save(); g.translate((px + ax) * SC, (py + ay) * SC); g.scale(sx, sy2); g.translate(-(px + ax) * SC, -(py + ay) * SC);
@@ -342,7 +348,7 @@ function drawSubs(g, t, scale) {
 // ------------------------------------------------------------------ frame
 export function renderStage() {
   const P = S.P, t = S.t, td = T.drawClock(P, t), its = items(), hits = [];
-  const vlog = isVlog(); if (vlog) vlogSync();
+  const vlog = isVlog(); if (vlog || Object.values(P.characters).some((C) => C.host && C.host.rig)) vlogSync();
   if (S.explode <= 0) {
     const g = COMP.ctx; g.clearRect(0, 0, PW, PH); g.drawImage(background(), 0, 0);
     for (const e of its) drawItem(g, e, t, td, hits);

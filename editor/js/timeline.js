@@ -91,7 +91,7 @@ export function drawSheet() {
       g.fillStyle = isFace ? "#b48cff" : charColor(cid); g.fillRect(a, ry + 1, 3, top - 2);
       g.strokeStyle = sel ? "#ffb26b" : "#4a5468"; g.lineWidth = sel ? 2 : 1; g.strokeRect(a + 0.5, ry + 1.5, Math.max(2, b - a) - 1, top - 3);
       g.save(); g.beginPath(); g.rect(a, ry, b - a, top); g.clip(); g.fillStyle = "#e6e8ee"; g.font = "11px 'Microsoft JhengHei UI', sans-serif";
-      g.fillText((isFace ? "☺ " + c.face : "▶ " + c.action) + (c.move ? " ↔" : "") + (c.flip ? " ⇋" : ""), Math.max(a, x0) + 6, ry + top / 2); g.restore();
+      g.fillText((isFace ? "☺ " + c.face : c.gesture !== undefined ? "✋ " + c.gesture : "▶ " + c.action) + (c.move ? " ↔" : "") + (c.flip ? " ⇋" : ""), Math.max(a, x0) + 6, ry + top / 2); g.restore();
       REG.push({ x0: a, x1: b, y0: ry, y1: ry + top, kind: "clip", i });
     });
     const row = SHEET.rows[cid], k0v = Math.max(0, Math.floor(v0 * P.fps)), k1v = Math.min(SHEET.n, Math.ceil((v0 + D) * P.fps) + 1);

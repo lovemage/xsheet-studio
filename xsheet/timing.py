@@ -85,6 +85,12 @@ def char_state(P, cid, t, td):
     fc = active_clip(P, cid, td, "face")
     fname = face_cycle(C, fc["face"], t) if fc else None
     fs = faces.get(fname) if fc else None
+    if not fc:                                        # layered host: the still drawing of the gesture stands in for the rig
+        gc = active_clip(P, cid, td, "gesture")
+        if gc and "gesture_" + str(gc["gesture"]) in C["cels"]:
+            gm = face_key(P, cid, t if mouth_realtime(P) else td)
+            return {"cel": "gesture_" + gc["gesture"], "align": "topleft", "off": (0.0, 0.0), "flip": False, "bob": 0, "breath": True,
+                    "action": None, "face": "default", "frame": 0, "sy": squash(C, t), "mouth": gm}
     fs = fs or faces["default"]
     m = face_key(P, cid, t if mouth_realtime(P) else td)
     cel = fs.get(m) or fs.get("closed") or faces["default"].get(m) or faces["default"].get("closed")

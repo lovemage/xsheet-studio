@@ -49,6 +49,10 @@ export function charState(P, cid, t, td) {
   if (!faces.default || !Object.keys(faces.default).length) return null;
   const fc = activeClip(P, cid, td, "face"), fs = (fc && faces[faceCycle(C, fc.face, t)]) || faces.default;
   const m = faceKey(P, cid, (P.lipsync || {}).rate ? t : td);
+  if (!fc) {                                          // layered host: the still drawing of the gesture stands in for the rig
+    const gc = activeClip(P, cid, td, "gesture");
+    if (gc && C.cels["gesture_" + gc.gesture]) return { cel: "gesture_" + gc.gesture, align: "topleft", off: [0, 0], flip: false, bob: 0, breath: true, action: null, face: "default", mouth: m, frame: 0, clip: gc, sy: squash(C, t) };
+  }
   const cel = fs[m] || fs.closed || faces.default[m] || faces.default.closed;
   return { cel, align: "topleft", off: [0, 0], flip: false, bob: 0, breath: true, action: null, face: fc ? fc.face : "default", mouth: m, frame: 0, clip: fc, sy: squash(C, t) };
 }

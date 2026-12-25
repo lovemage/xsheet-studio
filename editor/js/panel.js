@@ -354,7 +354,11 @@ function inspectClip(b, P, i) {
   const c = P.clips[i], C = P.characters[c.char];
   const s = sec(b, `${tr("片段", "Clip")}：${C ? dname(C) : c.char}`);
   if (c.face !== undefined) choose(s, tr("表情組", "Face set"), Object.keys(C.faces).filter((k) => k !== "default").map((k) => [k, k]), () => c.face, (v) => (c.face = v));
-  else choose(s, tr("動作", "Action"), Object.keys(C.actions).map((k) => [k, k]), () => c.action, (v) => (c.action = v));
+  else if (c.gesture !== undefined) {
+    choose(s, tr("手勢", "Gesture"), Object.keys(C.cels).filter((k) => k.startsWith("gesture_")).map((k) => [k.slice(8), k.slice(8)]), () => c.gesture, (v) => (c.gesture = v));
+    choose(s, tr("過場", "Change"), [["", tr("（角色預設）", "(character default)")], ["smooth", tr("經過中間動作（解釋、溫和）", "smooth, through in-betweens")], ["snap", tr("俐落甩手（重點、笑點）", "snap (punch lines)")]], () => c.move_style || "", (v) => (c.move_style = v || undefined));
+    note(s, tr("播放時顯示定格圖；暫停時由 Python 算出和匯出相同的分層主持人。", "Playback shows the still drawing; when paused, Python draws the layered host exactly like the export."));
+  } else choose(s, tr("動作", "Action"), Object.keys(C.actions).map((k) => [k, k]), () => c.action, (v) => (c.action = v));
   field(s, tr("開始（秒）", "Start (s)"), () => c.t0, (v) => (c.t0 = clamp(v ?? 0, 0, c.t1 - 0.01)), "number", { step: 1 / P.fps });
   field(s, tr("結束（秒）", "End (s)"), () => c.t1, (v) => (c.t1 = clamp(v ?? 0, c.t0 + 0.01, P.duration)), "number", { step: 1 / P.fps });
   if (c.action !== undefined) {
