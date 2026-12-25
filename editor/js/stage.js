@@ -36,7 +36,9 @@ function vlogSync() {                       // post unsaved edits so server laye
     if (gen !== VL.gen) { S.need = true; return; }        // reloaded meanwhile: send the new project
     VL.posted = snap;                                     // refused states are not sent again until something changes
     if (j.rev) { VL.rev = j.rev; VL.at = at; S.need = true; }
-  }).catch(() => { if (gen === VL.gen) VL.posted = snap; else S.need = true; }).finally(() => { VL.posting = false; });
+  }).catch(() => { if (gen === VL.gen) VL.posted = snap; else S.need = true; }).finally(() => {
+    VL.posting = false; if (JSON.stringify(S.P) !== VL.posted) S.need = true;      // edited while the request was under way
+  });
 }
 function plateInfo() {
   const key = JSON.stringify(S.P.background);
