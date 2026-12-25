@@ -22,6 +22,8 @@ Backends
     print    no generation."""
 import base64, concurrent.futures, json, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
+from .project import inside
+
 MODEL = "gemini-nano-banana-3"
 URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 PRICE = {"1K": 0.0336, "2K": 0.0504, "4K": 0.113, "8K": 0.3402}        # USD per picture, Google's price list 2026-12
@@ -65,8 +67,9 @@ def ref_paths(folder, shots, shot):
             p = find(folder, r)
             (out if p else wait).append(p or r)
         else:
-            p = os.path.realpath(os.path.join(folder, r)); root = os.path.realpath(os.path.join(folder, "..", "..", ".."))
-            if not os.path.normcase(p).startswith(os.path.normcase(root) + os.sep):
+            try:
+                p = inside(os.path.join(folder, "..", "..", ".."), os.path.join(folder, r))
+            except ValueError:
                 sys.exit(f"reference picture outside the project: {r}")
             if not os.path.exists(p):
                 sys.exit(f"reference picture not found: {p}")
@@ -200,6 +203,8 @@ def run(project, char, only=None, backend="agy", size="1K", redo=False, yes=Fals
         return []
     if not todo:
         print("nothing to draw (--redo to draw again)"); return []
+    for n in todo:                                           # a missing reference picture stops here, before anything is spent
+        ref_paths(folder, shots, shots[n])
     print(f"{len(todo)} shots with {backend}: {', '.join(todo)}")
     if backend == "gemini":
         print(f"about US${len(todo) * PRICE[size]:.2f} for pictures at {size} (plus input and thinking tokens)")

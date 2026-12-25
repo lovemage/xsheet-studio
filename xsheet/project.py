@@ -174,6 +174,14 @@ def apply_variants(P, project_dir, choices):
     return normalize(P)
 
 
+def inside(folder, rel):
+    """real path of rel; ValueError when it leaves folder (a project file must not make the server read other files)"""
+    p = os.path.realpath(os.path.join(folder, rel)); root = os.path.realpath(folder); a, b = os.path.normcase(p), os.path.normcase(root)
+    if a != b and not a.startswith(b.rstrip(os.sep) + os.sep):
+        raise ValueError(f"path outside {os.path.basename(root)}: {rel}")
+    return p
+
+
 def validate(project_dir, P=None):
     """Check project.json references, asset files, and timing bounds. Returns {ok, errors, warnings}."""
     errors, warnings = [], []
@@ -243,19 +251,25 @@ def validate(project_dir, P=None):
         check_file(rig, f"character '{cid}' host rig")
         if not ((C.get("faces") or {}).get("default")):
             warnings.append(f"character '{cid}' is a layered host without preview cels: the editor cannot show it while playing (run host-build)")
-        if os.path.exists(os.path.join(root, rig)):
-            try:
-                with open(os.path.join(root, rig), encoding="utf-8") as f:
-                    J = json.load(f)
-                gestures[cid] = {g for g, a in J["arms"].items() if g != "rest" and not a.get("tween")}
-                for g, a in J["arms"].items():
-                    for v in a.get("via") or []:
-                        if v not in J["arms"]:
-                            errors.append(f"character '{cid}' host gesture '{g}' goes via unknown drawing '{v}'")
-                for L in [J["body"], *J.get("hair", []), *(e for k in ("arms", "eyes", "mouths", "faces") for e in J.get(k, {}).values())]:
-                    check_file(os.path.join(os.path.dirname(rig), L["src"]).replace(os.sep, "/"), f"character '{cid}' host layer")
-            except (ValueError, KeyError, TypeError) as e:
-                errors.append(f"character '{cid}' host rig unreadable ({type(e).__name__}: {e}) - run host-build again")
+        if not os.path.exists(os.path.join(root, rig)):
+            continue
+        try:
+            path = inside(root, rig)
+            with open(path, encoding="utf-8") as f:
+                J = json.load(f)
+            arms = J["arms"]
+            if "rest" not in arms:
+                raise KeyError("rest")
+            gestures[cid] = {g for g, a in arms.items() if g != "rest" and not a.get("tween")}
+            for g, a in arms.items():
+                for v in a.get("via") or []:
+                    if v not in arms:
+                        errors.append(f"character '{cid}' host gesture '{g}' goes via unknown drawing '{v}'")
+            for L in [J["body"], *J.get("hair", []), *(e for k in ("arms", "eyes", "mouths", "faces") for e in J.get(k, {}).values())]:
+                if not os.path.exists(inside(os.path.dirname(path), L["src"])):
+                    errors.append(f"missing file for character '{cid}' host layer: {L['src']}")
+        except (ValueError, KeyError, TypeError, AttributeError, OSError) as e:
+            errors.append(f"character '{cid}' host rig unusable ({type(e).__name__}: {e}) - run host-build again")
 
     for i, pr in enumerate(P.get("props") or []):
         check_file(pr.get("src"), f"prop '{pr.get('id', i)}'")

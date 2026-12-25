@@ -101,7 +101,7 @@ The PNGs in `rig/` can be retouched in any paint program. Running `host-build` a
 | `move_style` | Motion | For |
 |---|---|---|
 | `smooth` (0.46 s) | the arm dips, passes the `via` in-betweens and lands softly | explaining |
-| `snap` (0.36 s) | the old arm whips out, the new one whips in and overshoots, with motion blur | counting points, punch lines |
+| `snap` (0.36 s) | the old arm whips out, the new one whips in and overshoots, motion blur all the way | counting points, punch lines |
 
 The head leads a gesture by 0.1 s and the hair springs react to it. Hold a gesture for at least 0.8 s; `validate` warns about shorter ones.
 
@@ -124,7 +124,18 @@ python -m xsheet sheet <project> --char mini --src motion.png --grid 4x4 --actio
 `sheet` keys the cells, gives them one size, puts the feet on one line and registers the `actions`. `--src` can also be a GIF or MP4 (for example a GIF from the Gemini app); frames are then picked evenly.
 Prompt template: `motion` in the example's `shots.json`.
 
-## 4. Limits
+## 4. Split a picture with the Gemini API (optional)
+
+For a finished picture that only needs taking apart, there is Nano Banana 3's layer decomposition:
+
+```bash
+python -m xsheet layers poster.png --names "back hair" "body" --size 2K --yes    # paid, needs GEMINI_API_KEY; without --yes it only shows the estimate
+```
+
+Name 2 to 5 elements. The result is in `poster_layers/`: `layer_0.png` is the filled-in background, each following file one element on transparency.
+For a host that moves, `gen` → `host-build` is still the better way, because hidden parts and gestures have to be drawn anyway.
+
+## 5. Limits
 
 - **The Gemini API has no animation or GIF output.** Its documentation only covers still images, so motion here means many poses in one picture. The GIF format in the Gemini app is a separate feature and needs a Google AI plan.
 - **Motion sheets are small.** A 1024 px 4×4 sheet has 256 px per cell: fine for a small full-body figure. Use a layered host for close shots.

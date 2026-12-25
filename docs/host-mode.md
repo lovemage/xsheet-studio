@@ -101,7 +101,7 @@ python -m xsheet host-build <專案> --char mina
 | `move_style` | 動作 | 用在 |
 |---|---|---|
 | `smooth`（0.46 秒） | 手先沉一下，經過 `via` 的中間動作，再柔和落定 | 解釋、介紹 |
-| `snap`（0.36 秒） | 舊手勢甩出、新手勢甩入並過衝，有動態殘影 | 數重點、笑點 |
+| `snap`（0.36 秒） | 舊手勢甩出、新手勢甩入並過衝，全程有動態殘影 | 數重點、笑點 |
 
 換手勢時，頭會先動 0.1 秒，頭髮的彈簧會跟著晃。手勢至少停 0.8 秒，太短 `validate` 會提醒。
 
@@ -124,7 +124,18 @@ python -m xsheet sheet <專案> --char mini --src motion.png --grid 4x4 --action
 `sheet` 會去背、統一大小、對齊腳底，並寫進 `actions`。`--src` 也可以是 GIF 或 MP4（例如 Gemini App 匯出的 GIF），會平均抽格。
 提示詞範本：範例 `shots.json` 裡的 `motion`。
 
-## 四、已知限制
+## 四、用 Gemini API 直接拆圖層（選用）
+
+已經有一張完成的圖、只想把它拆開時，可以用 Nano Banana 3 的圖層拆解：
+
+```bash
+python -m xsheet layers poster.png --names "back hair" "body" --size 2K --yes    # 付費，需要 GEMINI_API_KEY；沒加 --yes 只顯示估價
+```
+
+`--names` 寫 2 到 5 個元素。結果在 `poster_layers/`：`layer_0.png` 是補好的背景，之後每張是一個元素的透明圖。
+會動的主持人仍然建議用上面的 `gen` → `host-build`，因為被擋住的部分和手勢都要另外畫。
+
+## 五、已知限制
 
 - **Gemini API 沒有動畫或 GIF 輸出。** 官方文件只有靜態圖，所以這裡的連續動作是「一張圖畫很多格」。Gemini App 的 GIF 格式是另一個功能，需要 Google AI 方案。
 - **動作表的解析度有限。** 1024 px 的 4×4 表，每格只有 256 px，適合畫面中較小的全身角色。大特寫請用分層主持人。

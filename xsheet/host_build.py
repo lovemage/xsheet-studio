@@ -161,7 +161,7 @@ def build(project, char):
     def patch(name, n, box, grow):
         a = shot(n); m = solid(changed(a, base, thr) & bx(box), u, 12, 4); m = soft(cv2.dilate(m, disc(grow * u)), 1.4) * bx(face)
         return save(name, a, m * (1 - bangs) * a[..., 3])
-    ex, mx = R.get("eyes_box", face), R.get("mouth_box", face); J["mouth_box"] = [int(v) for v in mx]
+    ex, mx = R.get("eyes_box") or face, R.get("mouth_box") or face; J["mouth_box"] = [int(v) for v in mx]
     for k_, n in R.get("eyes", {}).items():
         J["eyes"][k_] = patch("eyes_" + k_, n, ex, 3)
     for k_, n in R.get("mouths", {}).items():

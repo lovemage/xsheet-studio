@@ -21,6 +21,7 @@ import numpy as np
 from PIL import Image
 
 from . import live as LV, timing as T
+from .project import inside
 
 cv2 = LV.cv2                                                  # imported on first use only
 PAD = 64                                                     # free border around the drawing, px
@@ -31,14 +32,6 @@ DUR = {"snap": 0.36, "smooth": 0.46}
 
 def enabled(C):
     return bool((C.get("host") or {}).get("rig")) and C["host"].get("enabled", True) is not False
-
-
-def inside(folder, rel):
-    """path of rel, refused when it leaves folder (a project file must not make the server read other files)"""
-    p = os.path.realpath(os.path.join(folder, rel)); root = os.path.realpath(folder)
-    if os.path.normcase(p) != os.path.normcase(root) and not os.path.normcase(p).startswith(os.path.normcase(root).rstrip(os.sep) + os.sep):
-        raise ValueError(f"path outside {os.path.basename(root)}: {rel}")
-    return p
 
 
 def back(u, s=1.7):
@@ -132,7 +125,7 @@ class Rig:
         def field(X, Y):
             left = np.clip((mid + 20 - X) / 40, 0, 1)
             if centre:                                       # crossed / clasped arms: no rotation, they rise into place
-                return np.zeros_like(X), np.zeros_like(X) - act * 160
+                return np.zeros_like(X), np.zeros_like(X) + act * 160
             al = sway + (act if side != "R" else 0)
             ar = sway * 0.7 + (act if side != "L" else 0)
             ox, oy = self.rot(X, Y, self.piv["shoulder_l"], al, left)
@@ -222,7 +215,7 @@ class Rig:
                     hx, hy = head(X, Y); w = np.clip((Y - y0) / (y1 - y0), 0, 1) ** 1.6
                     return hx - w * (g + 0.9 * np.sin(S["t"] * 2.3 + X * 0.022)), hy       # neighbouring strands out of phase
                 self.warp(out, L, field, 20 + abs(g) + abs(ang) * abs(neck[1] - y0) + abs(nod))
-        on_top = J["arms"][S["arms"][1]].get("over_hair")
+        on_top = J["arms"][self.arm_at(S["arms"], S["style"], S["arms_k"])[0]].get("over_hair")
         if not on_top:
             self.draw_arms(out, S)
         for L in J["hair"]:

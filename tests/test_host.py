@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Layered host, motion sheets and the image backends (no network: the Gemini API is replaced by a fake)."""
-import base64, copy, io, json, os, sys, tempfile, unittest
+import base64, copy, http.client, io, json, os, sys, tempfile, threading, unittest
 from unittest import mock
 
 import numpy as np
@@ -66,6 +66,11 @@ class TestRig(unittest.TestCase):
         self.assertLess(self.rig.arm_at(("wave", "rest"), "snap", 0.2)[1], 0)
         self.assertGreater(self.rig.arm_at(("rest", "wave"), "snap", 0.2)[1], 0)
 
+    def test_crossed_arms_rise_into_place(self):
+        rig = host.Rig(RIG); rig.J["arms"]["present"]["side"] = "C"; S = host.neutral(rig, arms=("rest", "present"))
+        row = lambda act: (lambda a, x, y: (a[..., 3].sum(1) * (np.arange(a.shape[0]) + y)).sum() / a[..., 3].sum())(*rig.arm("present", act, 0.0, S))
+        self.assertGreater(row(-0.28), row(0.0) + 20)          # still below its place while landing
+
     def beats(self, *clips):
         P = prj.load(DEMO); P["clips"] = [{"char": "mina", "gesture": g, "t0": a, "t1": b} for g, a, b in clips]
         return [(round(b[0], 2), b[1], b[2]) for b in Renderer(DEMO, P=P).host("mina").beats]
@@ -98,6 +103,8 @@ class TestValidate(unittest.TestCase):
         P = copy.deepcopy(prj.load(DEMO)); P["clips"][0]["gesture"] = "fly"
         P["clips"].append({"char": "mini", "gesture": "wave", "t0": 0, "t1": 1}); P["clips"].append({"char": "mina", "gesture": "wave", "t0": 3, "t1": 3.2, "move_style": "warp"})
         e = "\n".join(prj.validate(DEMO, P)["errors"])
+        P = prj.load(DEMO); P["characters"]["mina"]["host"]["rig"] = "../../README.md"
+        self.assertIn("path outside", "\n".join(prj.validate(DEMO, P)["errors"]))
         self.assertIn("unknown gesture 'fly'", e); self.assertIn("'mini' is not a layered host", e); self.assertIn("move_style", e)
 
 
@@ -177,6 +184,35 @@ class TestGen(unittest.TestCase):
     def test_api_needs_a_key(self):
         with mock.patch.dict(os.environ, {}, clear=True), self.assertRaises(SystemExit):
             gen.call_api({})
+
+
+class TestServer(unittest.TestCase):
+    """the editor's local server, on a free port"""
+    @classmethod
+    def setUpClass(cls):
+        from http.server import ThreadingHTTPServer
+        from xsheet import server
+        cls.State = server.State; server.State.root = os.path.realpath(DEMO); server.State.vlogP = server.State.R = None
+        cls.srv = ThreadingHTTPServer(("127.0.0.1", 0), server.H); threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown(); cls.srv.server_close()
+
+    def ask(self, method, path, body=None, headers=None):
+        c = http.client.HTTPConnection("127.0.0.1", self.srv.server_port, timeout=60)
+        c.request(method, path, body, headers or {}); r = c.getresponse(); d = r.read(); c.close(); return r.status, d
+
+    def test_host_picture_and_errors(self):
+        s, d = self.ask("GET", "/api/host?char=mina&t=1.5&w=640")
+        self.assertEqual((s, Image.open(io.BytesIO(d)).size), (200, (640, 360)))
+        self.assertEqual([self.ask("GET", "/api/host?" + q)[0] for q in ("char=mina&t=x", "char=mina&t=nan", "char=nobody", "char=mini")], [400, 400, 404, 404])
+
+    def test_bad_state_and_foreign_pages_are_refused(self):
+        self.assertEqual(self.ask("POST", "/api/vlog/state", "[]")[0], 400)
+        self.assertEqual(self.ask("POST", "/api/vlog/state", json.dumps({"characters": {"a": {"host": {"rig": "../../../x/rig.json"}}}}))[0], 400)
+        self.assertEqual(self.ask("POST", "/api/vlog/state", "{}", {"Origin": "https://example.com"})[0], 403)
+        self.assertEqual(self.ask("GET", "/p/../../README.md")[0], 404)
 
 
 if __name__ == "__main__":

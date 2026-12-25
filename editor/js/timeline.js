@@ -200,13 +200,14 @@ function tip(ev, t) {
 /* popup listing the character's actions and face sets */
 export function addClipMenu(ev, cid, t) {
   document.querySelectorAll(".menu").forEach((m) => m.remove());
+  t = clamp(t, 0, Math.max(0, S.P.duration - 1 / S.P.fps));
   const C = S.P.characters[cid], f = 1 / S.P.fps, close = () => m.remove();
   const add = (clip) => { pushUndo(); S.P.clips.push(clip); changed({ structure: true }); select({ type: "clip", i: S.P.clips.length - 1 }); close(); };
   const items = [
     ...Object.entries(C.actions).map(([a, A]) => el("button", { text: "▶ " + a, onclick: () => {
       const len = Math.max((A.frames || []).length * (A.hold || 1) * f, 1); add({ char: cid, action: a, t0: t, t1: Math.min(S.P.duration, t + len) }); } })),
     ...Object.keys(C.faces).filter((k) => k !== "default").map((fc) => el("button", { text: "☺ " + fc, onclick: () => add({ char: cid, face: fc, t0: t, t1: Math.min(S.P.duration, t + 2) }) })),
-    ...(C.host && C.host.rig ? Object.keys(C.cels).filter((k) => k.startsWith("gesture_")).map((k) => k.slice(8)) : []).map((g) => el("button", { text: "✋ " + g, onclick: () => add({ char: cid, gesture: g, t0: t, t1: Math.min(S.P.duration, t + 2) }) })),
+    ...(C.host && C.host.rig && C.host.enabled !== false ? Object.keys(C.cels).filter((k) => k.startsWith("gesture_")).map((k) => k.slice(8)) : []).map((g) => el("button", { text: "✋ " + g, onclick: () => add({ char: cid, gesture: g, t0: t, t1: Math.min(S.P.duration, t + 2) }) })),
   ];
   const m = el("div.menu", {}, el("div.mh", { text: `${dname(C)} @ ${t.toFixed(2)}s` }),
     items.length ? items : el("div.note", { text: tr("這個角色還沒有動作或表情組，先在右邊「物件」分頁加。", "No actions or face sets yet — add them in the Inspector tab.") }));

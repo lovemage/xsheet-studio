@@ -209,6 +209,7 @@ python -m xsheet validate my-scene --json            # verify assets, references
 python -m xsheet audit my-scene                      # squash keeps area, jump arcs, byte-identical re-render
 python -m xsheet audit my-scene/out/my-scene_30fps.mp4 --deshake --plot audit.png   # motion curve: linear plateaus, short holds
 python -m unittest discover -s tests                 # principle checks + editor/renderer parity
+python -m xsheet layers poster.png --names "back hair" "body" --yes   # optional, paid: split a picture into transparent layers with the Gemini API
 ```
 
 ### AI Agent Automation

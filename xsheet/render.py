@@ -703,6 +703,9 @@ class Renderer:
         """resting point to keep centred in the vertical frame: the figure's upper body"""
         C = self.P["characters"][cid]; base = T.base_cel(C)
         if not base or not os.path.exists(self.path(C["cels"][base])):
+            if self.host(cid):                               # layered host without preview cels: its neck
+                p = self.host(cid).rig.J["pivots"]["neck"]; s = float(C.get("scale", 1.0))
+                return C["x"] + p[0] * s, C["y"] + p[1] * s
             return C["x"], self.H / 2
         im, _ = self.cel(cid, base)
         a = np.asarray(im.getchannel("A")) > 128; ys, xs = np.nonzero(a)

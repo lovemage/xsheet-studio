@@ -228,6 +228,7 @@ python -m xsheet validate my-scene --json           # 檢查缺檔、參考與�
 python -m xsheet audit my-scene                     # 擠壓面積守恆、跳躍弧線、同一格重渲是否一致
 python -m xsheet audit my-scene/out/my-scene_30fps.mp4 --deshake --plot audit.png   # 動作曲線：抓出線性等速與太短的停頓
 python -m unittest discover -s tests                # 動畫原則與編輯器預覽一致性的自動測試
+python -m xsheet layers poster.png --names "back hair" "body" --yes   # （選用、付費）用 Gemini API 把一張圖拆成透明圖層
 ```
 
 ### AI Agent 自動化操作

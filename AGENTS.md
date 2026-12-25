@@ -24,7 +24,7 @@ Choose the lowest-friction mode your environment supports:
 | `docs/agent-guide.md` | Copy-paste prompts and tutorials (繁中 / English) |
 | `docs/ai-image-guide.md` | Making the still layers with image AI |
 | `docs/vlog-mode.md` | **Vlog mode (v2)**: live-action plate + drawn character — track, masks, text, relight, shadows, explode, alpha |
-| `docs/host-mode.en.md` (繁中: `docs/host-mode.md`) | **Layered hosts and motion sheets (v2.2)** with Nano Banana 3: `gen`, `host-build`, `pose-sheet`, `sheet` |
+| `docs/host-mode.en.md` (繁中: `docs/host-mode.md`) | **Layered hosts and motion sheets (v2.2)** with Nano Banana 3: `gen`, `host-build`, `pose-sheet`, `sheet`, `layers` |
 | `examples/host-demo` | A layered host plus a motion-sheet character; `make_project.py` rebuilds it from the raw pictures |
 | `examples/principles-demo` | Every principle in one 7.5 s scene; `--variant style=before` renders the linear version |
 | `tests/test_animation.py` | `python -m unittest discover -s tests` — principle checks + editor/renderer parity |
@@ -176,7 +176,7 @@ Full guide: `docs/host-mode.en.md`. Needs `pip install -r requirements-vlog.txt`
 2. `python -m xsheet gen <p> --char <id>` (agy quota) or `--backend print` / `--paste SHOT`. `--backend gemini` and `layers` spend the user's money: ask before adding `--yes`.
 3. Add the `rig` block (pivots, boxes, gestures) and run `python -m xsheet host-build <p> --char <id>`. **Open `out/host_<id>.png` and look at every hand and edge**; redraw bad shots with `gen --only <shot> --redo`.
 4. Gesture clips: `{"char", "gesture", "t0", "t1", "move_style": "smooth"|"snap"}`, at least 0.8 s each. Expressions: `{"char", "face", "t0", "t1"}`.
-5. Full-body motion: `pose-sheet` → one picture → `sheet --grid 4x4 --actions walk:8 jump:4 wave:4 --once jump --air jump`. A GIF or MP4 works as `--src` too.
+5. Full-body motion: `pose-sheet` → one picture → `sheet <p> --char <id> --src <file> --grid 4x4 --actions walk:8 jump:4 wave:4 --once jump --air jump`. A GIF or MP4 works as `--src` too.
 - REST: `GET /api/host?char=ID&t=T` returns the host alone as a transparent PNG (post the project to `/api/vlog/state` first).
 
 ## Vlog Mode (v2): drawn character inside live-action footage

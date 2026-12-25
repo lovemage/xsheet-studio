@@ -17,7 +17,7 @@ export function setupStage() {
   [W, H] = S.P.size; SC = Math.min(1, 1280 / W); PW = Math.round(W * SC); PH = Math.round(H * SC);
   view.width = isVertical() ? VPW : PW; view.height = isVertical() ? VPH : PH; VG.imageSmoothingQuality = "high";
   COMP = canvas(PW, PH, true); BG_KEY = null; NOISE = null; LT_KEY = ""; FLUT.clear(); OCC.clear();
-  VL.info = null; VL.track = null; VL.trackSrc = null; VL.imgs.clear(); VL.posted = "";
+  VL.info = null; VL.track = null; VL.trackSrc = null; VL.infoKey = null; vlogForget();
   buildRain(); resizeStage();
 }
 
@@ -25,15 +25,16 @@ export function setupStage() {
 /* The plate frames and the text / mask / shadow layers are rendered by the Python server (/api/plate-frame,
    /api/layer) so the preview is the export.  Characters are drawn here as usual and follow the camera track
    (T.trackMatrix).  "Exact preview" (S.exact) shows the whole Python frame instead. */
-export function vlogForget() { VL.posted = ""; }         // project reloaded: ask the server again (layers may have changed on disk)
-const VL = { info: null, infoKey: null, track: null, trackSrc: null, imgs: new Map(), posted: "", rev: "", posting: false };
+function vlogForget() { VL.posted = ""; VL.rev = ""; VL.gen++; VL.imgs.clear(); }   // project (re)loaded: layers may have changed on disk
+const VL = { info: null, infoKey: null, track: null, trackSrc: null, imgs: new Map(), posted: "", rev: "", posting: false, gen: 0, at: new Map() };
 export const isVlog = () => T.isVlog(S.P);
 function vlogSync() {                       // post unsaved edits so server layers match the editor
   if (VL.posting) return;
   const snap = JSON.stringify(S.P); if (snap === VL.posted) return;
-  VL.posting = true;
+  VL.posting = true; const gen = VL.gen, at = Object.fromEntries(Object.entries(S.P.characters).map(([k, C]) => [k, [C.x, C.y]]));
   fetch("/api/vlog/state", { method: "POST", body: snap }).then((r) => r.json()).then((j) => {
-    VL.posted = snap; VL.rev = j.rev; S.need = true; }).finally(() => { VL.posting = false; });
+    if (gen !== VL.gen || !j.rev) return;
+    VL.posted = snap; VL.rev = j.rev; if (VL.at.size > 40) VL.at.clear(); VL.at.set(j.rev, at); }).finally(() => { VL.posting = false; S.need = true; });
 }
 function plateInfo() {
   const key = JSON.stringify(S.P.background);
@@ -61,11 +62,10 @@ function serverImage(key, src) {
   if (!e) { e = { src: null, img: null, loading: null }; VL.imgs.set(key, e); }
   if (e.src !== src && e.loading !== src && e.failed !== src) {
     e.loading = src; const im = new Image();
-    im.onload = () => { if (e.loading === src) { e.img = im; e.src = src; e.loading = null; S.need = true; } };
+    im.onload = () => { if (e.loading === src) { e.img = im; e.src = src; e.loading = null; e.failed = null; S.need = true; } };
     im.onerror = () => { if (e.loading === src) { e.loading = null; e.failed = src; } };
     im.src = src;
   }
-  if (e.src !== src && e.failed !== src) S.need = true;
   return e.img;
 }
 function plateFrame(t) {
@@ -258,7 +258,16 @@ function anchorOf(C, A, cel, s) {
 const LAST = new Map();    // cid -> last drawing that was ready (held if the next one is still loading)
 function drawChar(g, cid, t, td, hits) {
   const C = S.P.characters[cid], st = T.charState(S.P, cid, t, td);
-  if (!st || !C.cels[st.cel]) return;
+  const hosted = st && st.action == null && C.host && C.host.rig && C.host.enabled !== false;
+  // layered host: the rig itself (Python) while paused, its still cels while playing
+  const hostIm = hosted && !S.playing && VL.rev && !(C.frame && C.frame.enabled !== false)
+    ? serverImage("host:" + cid, `/api/host?char=${encodeURIComponent(cid)}&t=${(Math.round(t * 60) / 60).toFixed(4)}&w=${PW}&rev=${VL.rev}`) : null;
+  const drawHost = () => {                              // while dragging: shift the last picture until the new one is there
+    const at = (VL.at.get(VL.imgs.get("host:" + cid).src.split("&rev=")[1]) || {})[cid] || [C.x, C.y];
+    g.drawImage(hostIm, (C.x - at[0]) * SC, (C.y - at[1]) * SC, PW, PH);
+  };
+  if (!st) return;
+  if (!C.cels[st.cel]) { if (hostIm && !S.hidden["char:" + cid]) drawHost(); return; }
   let sp = sprite(C.cels[st.cel]);
   if (!sp || sp.missing) { sp = LAST.get(cid); if (!sp) return; S.need = true; } else LAST.set(cid, sp);
   const s = C.scale; let px, py;
@@ -285,9 +294,6 @@ function drawChar(g, cid, t, td, hits) {
     hits.push({ kind: "char", id: cid, sp, x: px, y: py, s, flip: st.flip, maxY: C.clip_y ?? 1e9, base: [px, py] });
     return;
   }
-  let hostIm = null;                                    // layered host: the rig itself (Python) while paused, its still cels while playing
-  if (C.host && C.host.rig && C.host.enabled !== false && st.action == null && !S.playing && VL.rev)
-    hostIm = serverImage("host:" + cid, `/api/host?char=${encodeURIComponent(cid)}&t=${(Math.round(t * 60) / 60).toFixed(4)}&w=${PW}&x=${C.x}&y=${C.y}&rev=${VL.rev}`);
   if (C.shadow && C.shadow.enabled && !S.hidden["shadow:" + cid]) {          // contact + cast shadow (server)
     const sh = layerImage("shadow:" + cid, t); if (sh) g.drawImage(sh, 0, 0, PW, PH);
   }
@@ -295,10 +301,8 @@ function drawChar(g, cid, t, td, hits) {
   if (TM) { g.save(); g.transform(TM[0], TM[3], TM[1], TM[4], TM[2] * SC, TM[5] * SC); }
   if (!S.hidden["char:" + cid]) {
     const sy = st.sy ?? 1;
-    if (hostIm) {
-      const q = new URLSearchParams(VL.imgs.get("host:" + cid).src);         // while dragging: shift the last picture until the new one is there
-      g.drawImage(hostIm, (C.x - q.get("x")) * SC, (C.y - q.get("y")) * SC, PW, PH);
-    } else if (Math.abs(sy - 1) >= 1e-3) {             // squash & stretch around the feet (sx = 1/sy), like render.py
+    if (hostIm) drawHost();
+    else if (Math.abs(sy - 1) >= 1e-3) {             // squash & stretch around the feet (sx = 1/sy), like render.py
       const [sx, sy2] = M.squashScale(sy, C.squash_area !== false), center = C.squash_anchor === "center";
       const ax = center ? sp.w * s / 2 : st.flip ? sp.w * s - sp.ax * s : sp.ax * s, ay = center ? sp.h * s / 2 : sp.ay * s;
       g.save(); g.translate((px + ax) * SC, (py + ay) * SC); g.scale(sx, sy2); g.translate(-(px + ax) * SC, -(py + ay) * SC);
