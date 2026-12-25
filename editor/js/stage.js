@@ -26,15 +26,17 @@ export function setupStage() {
    /api/layer) so the preview is the export.  Characters are drawn here as usual and follow the camera track
    (T.trackMatrix).  "Exact preview" (S.exact) shows the whole Python frame instead. */
 function vlogForget() { VL.posted = ""; VL.rev = ""; VL.gen++; VL.imgs.clear(); }   // project (re)loaded: layers may have changed on disk
-const VL = { info: null, infoKey: null, track: null, trackSrc: null, imgs: new Map(), posted: "", rev: "", posting: false, gen: 0, at: new Map() };
+const VL = { info: null, infoKey: null, track: null, trackSrc: null, imgs: new Map(), posted: "", rev: "", posting: false, gen: 0, at: {} };       // at: where the characters were in VL.rev
 export const isVlog = () => T.isVlog(S.P);
 function vlogSync() {                       // post unsaved edits so server layers match the editor
   if (VL.posting) return;
   const snap = JSON.stringify(S.P); if (snap === VL.posted) return;
   VL.posting = true; const gen = VL.gen, at = Object.fromEntries(Object.entries(S.P.characters).map(([k, C]) => [k, [C.x, C.y]]));
   fetch("/api/vlog/state", { method: "POST", body: snap }).then((r) => r.json()).then((j) => {
-    if (gen !== VL.gen || !j.rev) return;
-    VL.posted = snap; VL.rev = j.rev; if (VL.at.size > 40) VL.at.clear(); VL.at.set(j.rev, at); }).finally(() => { VL.posting = false; S.need = true; });
+    if (gen !== VL.gen) { S.need = true; return; }        // reloaded meanwhile: send the new project
+    VL.posted = snap;                                     // refused states are not sent again until something changes
+    if (j.rev) { VL.rev = j.rev; VL.at = at; S.need = true; }
+  }).catch(() => { if (gen === VL.gen) VL.posted = snap; else S.need = true; }).finally(() => { VL.posting = false; });
 }
 function plateInfo() {
   const key = JSON.stringify(S.P.background);
@@ -57,12 +59,12 @@ function charTrack(C, t) {
   return T.trackMatrix(S.P, TR, b, plateIndex(t), plateIndex(S.P.track.ref || 0));
 }
 /* server image cache: kept until replaced; the last good image is shown while the next one loads */
-function serverImage(key, src) {
+function serverImage(key, src, at) {
   let e = VL.imgs.get(key);
   if (!e) { e = { src: null, img: null, loading: null }; VL.imgs.set(key, e); }
   if (e.src !== src && e.loading !== src && e.failed !== src) {
     e.loading = src; const im = new Image();
-    im.onload = () => { if (e.loading === src) { e.img = im; e.src = src; e.loading = null; e.failed = null; S.need = true; } };
+    im.onload = () => { if (e.loading === src) { e.img = im; e.src = src; e.at = at; e.loading = null; e.failed = null; S.need = true; } };
     im.onerror = () => { if (e.loading === src) { e.loading = null; e.failed = src; } };
     im.src = src;
   }
@@ -261,15 +263,16 @@ function drawChar(g, cid, t, td, hits) {
   const hosted = st && st.action == null && C.host && C.host.rig && C.host.enabled !== false;
   // layered host: the rig itself (Python) while paused, its still cels while playing
   const hostIm = hosted && !S.playing && VL.rev && !(C.frame && C.frame.enabled !== false)
-    ? serverImage("host:" + cid, `/api/host?char=${encodeURIComponent(cid)}&t=${(Math.round(t * 60) / 60).toFixed(4)}&w=${PW}&rev=${VL.rev}`) : null;
+    ? serverImage("host:" + cid, `/api/host?char=${encodeURIComponent(cid)}&t=${(Math.round(t * 60) / 60).toFixed(4)}&w=${PW}&rev=${VL.rev}`, VL.at[cid]) : null;
   const drawHost = () => {                              // while dragging: shift the last picture until the new one is there
-    const at = (VL.at.get(VL.imgs.get("host:" + cid).src.split("&rev=")[1]) || {})[cid] || [C.x, C.y];
+    const at = VL.imgs.get("host:" + cid).at || [C.x, C.y];
     g.drawImage(hostIm, (C.x - at[0]) * SC, (C.y - at[1]) * SC, PW, PH);
   };
   if (!st) return;
-  if (!C.cels[st.cel]) { if (hostIm && !S.hidden["char:" + cid]) drawHost(); return; }
-  let sp = sprite(C.cels[st.cel]);
-  if (!sp || sp.missing) { sp = LAST.get(cid); if (!sp) return; S.need = true; } else LAST.set(cid, sp);
+  const bare = hosted && !C.cels[st.cel];                // layered host without preview cels: only the server's pictures
+  if (!C.cels[st.cel] && !bare) return;
+  let sp = bare ? { w: 0, h: 0, ax: 0, ay: 0 } : sprite(C.cels[st.cel]);
+  if (bare) { /* nothing to wait for */ } else if (!sp || sp.missing) { sp = LAST.get(cid); if (!sp) return; S.need = true; } else LAST.set(cid, sp);
   const s = C.scale; let px, py;
   if (st.align === "average" || st.align === "each") {
     const b = sprite(C.cels[T.baseCel(C)]); if (!b || b.missing) return;
@@ -291,7 +294,7 @@ function drawChar(g, cid, t, td, hits) {
       if (S.hidden[k + cid] || (k === "char:" && S.hidden["char:" + cid])) continue;
       const im = layerImage(k + cid, t); if (im) g.drawImage(im, 0, 0, PW, PH);
     }
-    hits.push({ kind: "char", id: cid, sp, x: px, y: py, s, flip: st.flip, maxY: C.clip_y ?? 1e9, base: [px, py] });
+    if (!bare) hits.push({ kind: "char", id: cid, sp, x: px, y: py, s, flip: st.flip, maxY: C.clip_y ?? 1e9, base: [px, py] });
     return;
   }
   if (C.shadow && C.shadow.enabled && !S.hidden["shadow:" + cid]) {          // contact + cast shadow (server)
@@ -302,6 +305,7 @@ function drawChar(g, cid, t, td, hits) {
   if (!S.hidden["char:" + cid]) {
     const sy = st.sy ?? 1;
     if (hostIm) drawHost();
+    else if (bare) { /* playing, or still loading */ }
     else if (Math.abs(sy - 1) >= 1e-3) {             // squash & stretch around the feet (sx = 1/sy), like render.py
       const [sx, sy2] = M.squashScale(sy, C.squash_area !== false), center = C.squash_anchor === "center";
       const ax = center ? sp.w * s / 2 : st.flip ? sp.w * s - sp.ax * s : sp.ax * s, ay = center ? sp.h * s / 2 : sp.ay * s;
@@ -311,7 +315,7 @@ function drawChar(g, cid, t, td, hits) {
   }
   if (TM) g.restore();
   const hx = TM ? TM[0] * px + TM[1] * py + TM[2] : px, hy = TM ? TM[3] * px + TM[4] * py + TM[5] : py;
-  hits.push({ kind: "char", id: cid, sp, x: hx, y: hy, s: TM ? s * Math.hypot(TM[0], TM[3]) : s, flip: st.flip, maxY: C.clip_y ?? 1e9, base: [px, py] });
+  if (!bare) hits.push({ kind: "char", id: cid, sp, x: hx, y: hy, s: TM ? s * Math.hypot(TM[0], TM[3]) : s, flip: st.flip, maxY: C.clip_y ?? 1e9, base: [px, py] });
 }
 function drawItem(g, e, t, td, hits) {
   const P = S.P;
