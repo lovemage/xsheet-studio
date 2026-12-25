@@ -11,7 +11,7 @@ This version is built around two things Nano Banana 3 does well:
 
 | You want | Use | Pictures |
 |---|---|---|
-| A front-facing host who talks, gestures, reacts, with moving hair | **Layered host** (`gen` → `host-build`) | 18 in the example |
+| A front-facing host who talks, gestures, reacts, with moving hair | **Layered host** (`gen` → `host-build`) | 19 in the example (1 base + 18 edits) |
 | Full-body walk, run, jump, wave | **Motion sheet** (`pose-sheet` → `sheet`) | 1 |
 
 Install: `pip install -r requirements-vlog.txt` (needs OpenCV).

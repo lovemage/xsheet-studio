@@ -33,6 +33,14 @@ def enabled(C):
     return bool((C.get("host") or {}).get("rig")) and C["host"].get("enabled", True) is not False
 
 
+def inside(folder, rel):
+    """path of rel, refused when it leaves folder (a project file must not make the server read other files)"""
+    p = os.path.realpath(os.path.join(folder, rel)); root = os.path.realpath(folder)
+    if os.path.normcase(p) != os.path.normcase(root) and not os.path.normcase(p).startswith(os.path.normcase(root).rstrip(os.sep) + os.sep):
+        raise ValueError(f"path outside {os.path.basename(root)}: {rel}")
+    return p
+
+
 def back(u, s=1.7):
     """ease out with overshoot"""
     u = min(max(u, 0.0), 1.0) - 1
@@ -53,9 +61,12 @@ class Rig:
     """rig.json + its pictures; render(state) -> premultiplied float RGBA, PAD px larger than the drawing on every side"""
 
     def __init__(self, path):
-        self.dir = os.path.dirname(path)
+        self.dir = os.path.dirname(os.path.realpath(path))
         with open(path, encoding="utf-8") as f:
-            self.J = J = json.load(f)
+            self.J = J = {"hair": [], "eyes": {}, "mouths": {}, "faces": {}, **json.load(f)}
+        for L in J["hair"]:
+            if L["kind"] == "tail":
+                L.setdefault("pivot", [L["x"] + L["w"] / 2, L["y"]]); L["reach"] = max(1.0, float(L.get("reach") or L["h"]))
         self.W, self.H = J["size"]; self.piv = {k: np.array(v, np.float32) + PAD for k, v in J["pivots"].items()}
         self._pics = {}; self._faces = {}
         yy = np.arange(self.H + 2 * PAD, dtype=np.float32) - PAD
@@ -65,7 +76,7 @@ class Rig:
     def pic(self, L):
         """(premultiplied float RGBA, x, y) of a layer entry"""
         if L["src"] not in self._pics:
-            a = np.asarray(Image.open(os.path.join(self.dir, L["src"])).convert("RGBA"), np.float32) / 255
+            a = np.asarray(Image.open(inside(self.dir, L["src"])).convert("RGBA"), np.float32) / 255
             a = a.copy(); a[..., :3] *= a[..., 3:4]; self._pics[L["src"]] = a
         return self._pics[L["src"]], L["x"] + PAD, L["y"] + PAD
 
@@ -76,14 +87,15 @@ class Rig:
         return w * (c * px + s * py - px), w * (-s * px + c * py - py)
 
     def warp(self, dst, L, field, grow=0):
-        """draw layer L through field(X, Y) -> (ox, oy); grow = how far its pixels may travel"""
-        a, x, y = self.pic(L); h, w = a.shape[:2]
-        X, Y = np.meshgrid(np.arange(x - grow, x + w + grow, dtype=np.float32), np.arange(y - grow, y + h + grow, dtype=np.float32))
+        """draw layer L through field(X, Y) -> (ox, oy); grow = how far its pixels may travel (never past the canvas)"""
+        a, x, y = self.pic(L); h, w = a.shape[:2]; grow = int(math.ceil(grow))
+        x0, y0, x1, y1 = max(0, x - grow), max(0, y - grow), min(self.W + 2 * PAD, x + w + grow), min(self.H + 2 * PAD, y + h + grow)
+        X, Y = np.meshgrid(np.arange(x0, x1, dtype=np.float32), np.arange(y0, y1, dtype=np.float32))
         ox, oy = field(X, Y)
         out = cv2.remap(a, (X + ox - x).astype(np.float32), (Y + oy - y).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
         if dst is None:
-            return out, x - grow, y - grow
-        over(dst, out, x - grow, y - grow)
+            return out, x0, y0
+        over(dst, out, x0, y0)
 
     def face(self, eyes, mouth, face, fk):
         """body with the face patches on it (cached: a talking host only has a few dozen combinations)"""
@@ -134,7 +146,9 @@ class Rig:
                 w = np.clip(pr + 0.1, 0, 1) ** 0.8 * np.clip((2.4 * ln - d) / (0.6 * ln), 0, 1)
                 a, b = self.rot(X, Y, (wr[0] + PAD, wr[1] + PAD), ang, w); ox = ox + a; oy = oy + b
             return ox, oy
-        return self.warp(None, G, field, 60)
+        reach = max(math.hypot(cx - p[0], cy - p[1]) for p in (self.piv["shoulder_l"], self.piv["shoulder_r"])
+                    for cx in (G["x"] + PAD, G["x"] + G["w"] + PAD) for cy in (G["y"] + PAD, G["y"] + G["h"] + PAD))
+        return self.warp(None, G, field, 60 + (160 if centre else reach) * abs(act))
 
     def arm_at(self, seq, style, k):
         """-> (drawing, raise angle, hand bend) at progress k of the change seq[0] -> seq[1]"""
@@ -144,8 +158,8 @@ class Rig:
         up = -1 if b == "rest" else 1
         if style == "snap":
             if k < 0.3:
-                return a, 0.42 * (k / 0.3) ** 2, 0.0
-            return b, -0.42 * (1 - back((k - 0.3) / 0.7, 2.2)), 0.0
+                return a, up * 0.42 * (k / 0.3) ** 2, 0.0
+            return b, up * -0.42 * (1 - back((k - 0.3) / 0.7, 2.2)), 0.0
         fa, fb = A[a].get("via", []), A[b].get("via", [])
         via = list(fb) if a == "rest" else list(fa)[::-1] if b == "rest" else list(fb)[-1:] if fa == fb else list(fa)[-1:] + list(fb)[-1:]
         n = len(via); t0 = 0.30; t1 = t0 + 0.13 * n
@@ -163,12 +177,12 @@ class Rig:
         if k >= 1 or k < (0.0 if S["style"] == "snap" else 0.22) or k > 0.8:
             a, x, y = self.arm(name, act, bend, S)
             return over(dst, a, x, y)
-        acc = None; n = 0                                     # motion blur: average inside the frame's shutter, same drawing only
+        acc = np.zeros_like(dst); n = 0                                     # motion blur: average inside the frame's shutter, same drawing only
         for f in np.linspace(0, 0.5, 6):
             nm, a2, b2 = self.arm_at(S["arms"], S["style"], max(0.0, k - S["dk"] * f))
             if nm == name:
-                a, x, y = self.arm(nm, a2, b2, S); acc = a if acc is None else acc + a; n += 1
-        over(dst, acc / n, x, y)
+                a, x, y = self.arm(nm, a2, b2, S); acc[y:y + a.shape[0], x:x + a.shape[1]] += a; n += 1
+        over(dst, acc / n, 0, 0)
 
     # ---------------------------------------------------------- the whole figure
     def render(self, S):
@@ -191,7 +205,7 @@ class Rig:
                 q = p - neck; carry = (float(c0 * q[0] - s0 * q[1] - q[0]), float(s0 * q[0] + c0 * q[1] - q[1]) + nod)
                 f = np.clip(r * 2.5, 0, 1)
                 return a + c + hx * (1 - f) - carry[0] * f, b + d + hy * (1 - f) - carry[1] * f
-            self.warp(out, L, field, 50)
+            self.warp(out, L, field, 30 + reach * (abs(a1) + abs(a2)))
         for L in J["hair"]:
             if L["kind"] == "tail" and L.get("order") == "back":
                 tail(L)
@@ -207,7 +221,7 @@ class Rig:
                 def field(X, Y):
                     hx, hy = head(X, Y); w = np.clip((Y - y0) / (y1 - y0), 0, 1) ** 1.6
                     return hx - w * (g + 0.9 * np.sin(S["t"] * 2.3 + X * 0.022)), hy       # neighbouring strands out of phase
-                self.warp(out, L, field, 12)
+                self.warp(out, L, field, 20 + abs(g) + abs(ang) * abs(neck[1] - y0) + abs(nod))
         on_top = J["arms"][S["arms"][1]].get("over_hair")
         if not on_top:
             self.draw_arms(out, S)
@@ -242,24 +256,33 @@ class Host:
     def __init__(self, R, cid):
         self.R, self.cid, self.C = R, cid, R.P["characters"][cid]
         self.cfg = {**DEFAULT, **self.C["host"]}
-        self.rig = Rig(R.path(self.cfg["rig"])); self._sp = None
+        self.rig = Rig(inside(R.path("."), self.cfg["rig"])); self._sp = None
         self.beats = self._beats()
 
     def _beats(self):
-        """[(time, from, to, style)]: every change of gesture, back to "rest" where no clip plays"""
+        """[(time, from, to, style)]: every change of gesture, back to "rest" where no clip plays.  Gestures with (almost)
+        no gap go straight from one to the next, and a change never starts before the one before it has landed."""
         P = self.R.P; cl = [c for c in P["clips"] if c.get("char") == self.cid and c.get("gesture") in self.rig.J["arms"]]
-        edges = sorted({c["t0"] for c in cl} | {c["t1"] for c in cl}); out = []; cur = "rest"
-        for i, te in enumerate(edges):
+        edges = sorted({c["t0"] for c in cl} | {c["t1"] for c in cl}); segs = []
+        for te in edges:
             hit = None
             for c in cl:
                 if c["t0"] <= te < c["t1"]:
                     hit = c
             g = hit["gesture"] if hit else "rest"
             style = (hit or {}).get("move_style") or self.cfg["move"]
-            if i == 0 and te <= 0:                            # already in the pose when the scene opens
+            if segs and segs[-1][1] == g:
+                continue
+            segs.append((te, g, style))
+        segs = [s for i, s in enumerate(segs) if not (s[1] == "rest" and i + 1 < len(segs) and segs[i + 1][0] - s[0] < DUR["smooth"])]
+        out = []; cur = "rest"; free = -1e9
+        for i, (te, g, style) in enumerate(segs):
+            if not out and te <= 0:                           # already in the pose when the scene opens
                 cur = g; out.append((te, g, g, style)); continue
-            if g != cur:
-                out.append((te, cur, g, style)); cur = g
+            t0 = max(te, free)
+            if g == cur or (i + 1 < len(segs) and t0 >= segs[i + 1][0]):
+                continue
+            out.append((t0, cur, g, style)); cur = g; free = t0 + DUR.get(style, DUR["smooth"])
         return out
 
     def beat(self, t):
@@ -320,7 +343,7 @@ class Host:
             if ln.get("char") == self.cid and ln["t"] <= t:
                 n = int(ln["t"] * 7) + sum(1 for rt, m in ln.get("cues", []) if m != "closed" and ln["t"] + rt <= t)
         want = "s" if v < 0.36 else ("e" if n % 4 == 1 else "mid") if v < 0.74 else ("o" if n % 4 == 3 else "wide")
-        for k in (want, "mid", "wide", "s"):
+        for k in (want, "mid", "wide", "s", *J):
             if k in J:
                 return k
         return None
@@ -350,5 +373,5 @@ class Host:
             S.update(arms=("rest", "rest"), arms_k=1.0)
         a = self.rig.render(S); s = float(self.C.get("scale", 1.0))
         if abs(s - 1) > 1e-3:
-            a = cv2.resize(a, (round(a.shape[1] * s), round(a.shape[0] * s)), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)
+            a = cv2.resize(a, (max(1, round(a.shape[1] * s)), max(1, round(a.shape[0] * s))), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)
         return to_image(np.clip(a, 0, 1)), PAD * s

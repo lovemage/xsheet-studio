@@ -56,6 +56,40 @@ class TestRig(unittest.TestCase):
         self.assertEqual(T.char_state(self.R.P, "mina", 1.5, 1.5)["cel"], "gesture_wave")
 
 
+    def test_swinging_arm_is_not_cut_off(self):
+        """the hanging hand travels > 100 px in a snap: every pixel of it must still be there"""
+        S = host.neutral(self.rig, arms=("rest", "point_up"), arms_k=0.29, style="snap", dk=0.0)
+        G = self.rig.J["arms"]["rest"]; a, x, y = self.rig.arm("rest", *self.rig.arm_at(S["arms"], "snap", 0.29)[1:], S)
+        self.assertGreater(float(a[..., 3].sum()) / float(self.rig.pic(G)[0][..., 3].sum()), 0.97)
+
+    def test_snap_back_to_rest_goes_down(self):
+        self.assertLess(self.rig.arm_at(("wave", "rest"), "snap", 0.2)[1], 0)
+        self.assertGreater(self.rig.arm_at(("rest", "wave"), "snap", 0.2)[1], 0)
+
+    def beats(self, *clips):
+        P = prj.load(DEMO); P["clips"] = [{"char": "mina", "gesture": g, "t0": a, "t1": b} for g, a, b in clips]
+        return [(round(b[0], 2), b[1], b[2]) for b in Renderer(DEMO, P=P).host("mina").beats]
+
+    def test_gestures_without_a_gap_do_not_pass_through_rest(self):
+        self.assertEqual(self.beats(("wave", 1, 2.0833), ("present", 2.0833333333, 4)), [(1, "rest", "wave"), (2.08, "wave", "present"), (4, "present", "rest")])
+        self.assertEqual(self.beats(("wave", 1, 3), ("present", 3.2, 5))[1], (3.2, "wave", "present"))
+
+    def test_a_change_waits_for_the_one_before(self):
+        b = self.beats(("wave", 1, 3), ("present", 1.1, 2.5))
+        self.assertEqual(b[1], (1.46, "wave", "present"))
+        self.assertTrue(all(x[2] == y[1] and y[0] - x[0] >= 0.459 for x, y in zip(b, b[1:])), b)
+
+    def test_host_without_preview_cels_is_still_drawn(self):
+        P = prj.load(DEMO); C = P["characters"]["mina"]; a = Renderer(DEMO, P=copy.deepcopy(P)).frame(1.5).tobytes()
+        C["cels"] = {}; C["faces"] = {}
+        self.assertEqual(a, Renderer(DEMO, P=P).frame(1.5).tobytes())
+
+    def test_rig_cannot_leave_the_project(self):
+        P = prj.load(DEMO); P["characters"]["mina"]["host"]["rig"] = "../../README.md"
+        with self.assertRaises(ValueError):
+            Renderer(DEMO, P=P).host("mina")
+
+
 class TestValidate(unittest.TestCase):
     def test_demo_is_clean(self):
         r = prj.validate(DEMO); self.assertEqual((r["errors"], r["warnings"]), ([], []))
@@ -86,7 +120,48 @@ class TestSheet(unittest.TestCase):
             self.assertLess(a[5, 5, 3], 3); self.assertGreater(a[30, 30, 3], 250); self.assertLess(np.abs(a[30, 30, :3] - [200, 120, 40]).max(), 4)
 
 
+    def test_key_uses_the_transparency_of_palette_pictures(self):
+        with tempfile.TemporaryDirectory() as d:
+            im = Image.new("RGBA", (60, 60), (0, 0, 0, 0)); im.paste((200, 120, 40, 255), (20, 20, 40, 40)); f = os.path.join(d, "a.png")
+            im.quantize(16, method=Image.Quantize.FASTOCTREE).save(f); a = host_build.key(f)
+            self.assertLess(a[5, 5, 3], 0.05); self.assertGreater(a[30, 30, 3], 0.95)
+
+
 class TestGen(unittest.TestCase):
+    def project(self, d, shots):
+        f = os.path.join(d, "assets", "characters", "a"); os.makedirs(os.path.join(f, "raw"))
+        with open(os.path.join(f, "shots.json"), "w") as h:
+            json.dump({"shots": shots}, h)
+        return f
+
+    def test_redo_stops_at_a_failed_reference(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = self.project(d, {"base": {"prompt": "x"}, "b": {"ref": ["base"], "do": "y"}, "c": {"ref": ["b"], "do": "z"}})
+            for n in ("base", "b", "c"):
+                Image.new("RGB", (4, 4)).save(os.path.join(f, "raw", n + ".png"))
+            calls = []
+
+            def fail(*a, **k):
+                calls.append(1); raise ValueError("bad answer")
+            with mock.patch.dict(gen.BACKENDS, {"agy": fail}):
+                self.assertEqual(sorted(gen.run(d, "a", redo=True)), ["b", "base", "c"])
+            self.assertEqual(len(calls), 1)
+
+    def test_names_and_refs_stay_in_the_project(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = self.project(d, {"../../x": {"prompt": "x"}})
+            with self.assertRaises(SystemExit):
+                gen.load_shots(f)
+            with self.assertRaises(SystemExit):
+                gen.ref_paths(f, {}, {"ref": ["../../../../secret.png"]})
+
+    def test_two_takes_in_one_second_are_both_kept(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = self.project(d, {"base": {"prompt": "x"}})
+            for i in range(4):
+                p = os.path.join(d, "n.png"); Image.new("RGB", (4, 4), (i, 0, 0)).save(p); gen.store(p, f, "base")
+            self.assertEqual(len(os.listdir(os.path.join(f, "raw", "takes"))), 3)
+
     def test_every_ref_exists_and_prompts_say_keep(self):
         folder = os.path.join(DEMO, "assets", "characters", "mina")
         J = json.load(open(os.path.join(folder, "shots.json"), encoding="utf-8"))

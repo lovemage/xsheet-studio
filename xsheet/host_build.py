@@ -24,7 +24,7 @@ def key(path, green_parts=False):
     """picture file -> straight RGBA float.  green_parts: the character wears green, so only pixels next to the pure
     backdrop colour are keyed (small gaps between hair and body may then keep a green rim)."""
     im = Image.open(path)
-    if im.mode in ("RGBA", "LA", "PA") and np.asarray(im.convert("RGBA"))[..., 3].min() < 250:
+    if (im.mode in ("RGBA", "LA", "PA") or "transparency" in im.info) and np.asarray(im.convert("RGBA"))[..., 3].min() < 250:
         return np.asarray(im.convert("RGBA"), np.float32) / 255
     a = np.asarray(im.convert("RGB"), np.float32) / 255
     d = a[..., 1] - np.maximum(a[..., 0], a[..., 2])
@@ -38,6 +38,12 @@ def key(path, green_parts=False):
 
 def pre(a):
     return np.dstack([a[..., :3] * a[..., 3:4], a[..., 3]])
+
+
+def straight(p):
+    """premultiplied -> straight RGBA"""
+    p = np.clip(p, 0, 1); al = p[..., 3:4]
+    return np.dstack([np.where(al > 1e-3, p[..., :3] / np.maximum(al, 1e-3), 0), al]).clip(0, 1).astype(np.float32)
 
 
 def gray(a):
@@ -60,8 +66,7 @@ def register(a, ref):
     if moved < 0.15:
         return a, moved, left
     w = cv2.warpAffine(pre(a), M, (ref.shape[1], ref.shape[0]), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_CONSTANT, borderValue=0)
-    w = np.clip(w, 0, 1); al = w[..., 3:4]
-    return np.dstack([np.where(al > 1e-3, w[..., :3] / np.maximum(al, 1e-3), 0), al]).clip(0, 1).astype(np.float32), moved, left
+    return straight(w), moved, left
 
 
 def disc(r):
@@ -98,6 +103,8 @@ def build(project, char):
 
     def shot(n):
         if n not in A:
+            if n not in shots:
+                raise SystemExit(f"the rig block names a shot that is not in shots.json: '{n}'")
             p = gen.find(folder, n)
             if not p:
                 raise SystemExit(f"shot '{n}' is not drawn yet: python -m xsheet gen {project} --char {char} --only {n}")
@@ -105,7 +112,7 @@ def build(project, char):
             if ref:
                 b = shot(ref)
                 if a.shape != b.shape:
-                    a = cv2.resize(a, (b.shape[1], b.shape[0]), interpolation=cv2.INTER_AREA)
+                    a = straight(cv2.resize(pre(a), (b.shape[1], b.shape[0]), interpolation=cv2.INTER_AREA))
                 a, moved, left = register(a, b); flag = "  <- CHECK: does not line up, draw it again (--redo)" if left > 0.8 or moved > 12 else ""
                 notes.append((n, bool(flag))); print(f"  {n:16s} on {ref:10s} moved {moved:5.2f} px, left {left:4.2f} px{flag}")
             A[n] = a
@@ -135,8 +142,8 @@ def build(project, char):
         gone |= m
         if L["kind"] == "bangs":
             bangs = np.maximum(bangs, al)
-    G = R["arms"]; bare = shot(G["without"])
-    for name, g in {"rest": {"shot": G["with"], "side": "B"}, **G["gestures"]}.items():
+    G = R["arms"]; gest = G.get("gestures") or {}; bare = shot(G["without"])
+    for name, g in {"rest": {"shot": G["with"], "side": "B"}, **gest}.items():
         a = shot(g.get("shot", name)); d = changed(a, bare, thr) & box_mask((H, W), g.get("box"))
         m = solid(d, u, 700, 7); al = soft(cv2.dilate(m, disc(1))) * a[..., 3]
         J["arms"][name] = {**{k: v for k, v in g.items() if k not in ("shot", "box")}, **save("arm_" + name, a, al)}
@@ -147,7 +154,9 @@ def build(project, char):
     al = body[..., 3:4]; body = np.where(al > 1e-3, body[..., :3] / np.maximum(al, 1e-3), 0)
     J["body"] = save("body", body, al[..., 0])
     # face patches
-    face = R["face_box"]; bx = lambda n: box_mask((H, W), n)
+    if any(R.get(k) for k in ("eyes", "mouths", "faces")) and not R.get("face_box"):
+        raise SystemExit('eyes / mouths / faces need "face_box" in the rig block')
+    face = R.get("face_box") or [0, 0, W, H]; bx = lambda n: box_mask((H, W), n)
 
     def patch(name, n, box, grow):
         a = shot(n); m = solid(changed(a, base, thr) & bx(box), u, 12, 4); m = soft(cv2.dilate(m, disc(grow * u)), 1.4) * bx(face)
@@ -165,18 +174,18 @@ def build(project, char):
         bk = os.path.join(root, "out", "backups", f"rig_{char}_{time.strftime('%Y%m%d_%H%M%S')}"); n = 1
         while os.path.exists(bk + (f"_{n}" if n > 1 else "")):
             n += 1
-        os.makedirs(os.path.dirname(bk), exist_ok=True); shutil.move(final, bk + (f"_{n}" if n > 1 else "")); print("old layers kept in " + bk)
+        bk += f"_{n}" if n > 1 else ""; os.makedirs(os.path.dirname(bk), exist_ok=True); shutil.move(final, bk); print("old layers kept in " + bk)
     os.replace(out, final); out = final
 
     # preview cels for the editor + the character entry
     rig = HO.Rig(os.path.join(out, "rig.json")); cels = os.path.join(folder, "cels"); os.makedirs(cels, exist_ok=True)
     P = HO.PAD; pic = lambda **s: HO.to_image(rig.render(HO.neutral(rig, **s))).crop((P, P, P + W, P + H)); pics = {}
-    half = next((m for m in ("mid", "s") if m in J["mouths"]), None); wide = next((m for m in ("wide", "mid") if m in J["mouths"]), None)
+    some = next(iter(J["mouths"]), None); half, wide = (next((m for m in o if m in J["mouths"]), some) for o in (("mid", "s"), ("wide", "mid")))
     pics.update(stand_closed=pic(), stand_half=pic(mouth=half), stand_open=pic(mouth=wide), stand_blink=pic(eyes="closed"))
     for f in J["faces"]:
         pics[f + "_closed"] = pic(face=f)
-    for g in G["gestures"]:
-        if not G["gestures"][g].get("tween"):
+    for g in gest:
+        if not gest[g].get("tween"):
             pics["gesture_" + g] = pic(arms=(g, g))
     for n, im in pics.items():
         im.quantize(256, method=Image.Quantize.FASTOCTREE).save(os.path.join(cels, n + ".png"), optimize=True)
@@ -185,14 +194,22 @@ def build(project, char):
         with open(os.path.join(root, "project.json"), encoding="utf-8") as f:
             Pj = json.load(f)
         C = Pj.setdefault("characters", {}).setdefault(char, {"name": char, "x": 0, "y": 0, "scale": 1.0, "z": 50, "breath": {"amp": 0}, "blink_auto": {"talking": True}, "nod": {"amp": 0, "min_gap": 0.9}})
-        C.setdefault("host", {})["rig"] = f"{rel}/rig/rig.json"
-        C.setdefault("cels", {}).update({n: f"{rel}/cels/{n}.png" for n in pics}); F = C.setdefault("faces", {})
+        for k in ("host", "cels", "faces"):
+            if not isinstance(C.get(k), dict):
+                C[k] = {}
+        C["host"]["rig"] = f"{rel}/rig/rig.json"; F = C["faces"]
+        gone_ = [n for n, f in C["cels"].items() if n not in pics and f == f"{rel}/cels/{n}.png"]     # gestures / faces an earlier build made
+        for n in gone_:
+            del C["cels"][n]
+        for n in [n for n, f in F.items() if f and all(v in gone_ for v in f.values())]:
+            del F[n]
+        C["cels"].update({n: f"{rel}/cels/{n}.png" for n in pics})
         F["default"] = {m: "stand_" + m for m in ("closed", "half", "open", "blink")}
         for f in J["faces"]:
             F[f] = {"closed": f + "_closed"}
         prj.save(root, Pj)
     # contact sheet
-    items = list(pics.items()) + [("mouth " + m, pic(mouth=m).crop([int(v) for v in face])) for m in J["mouths"]] + [("via " + g, pic(arms=(g, g))) for g in G["gestures"] if G["gestures"][g].get("tween")]
+    items = list(pics.items()) + [("mouth " + m, pic(mouth=m).crop([int(v) for v in face])) for m in J["mouths"]] + [("via " + g, pic(arms=(g, g))) for g in gest if gest[g].get("tween")]
     cw, ch, n = 300, 400, 6; sheet = Image.new("RGB", (cw * n, (ch + 26) * math.ceil(len(items) / n)), (214, 219, 226)); d = ImageDraw.Draw(sheet)
     for i, (nm, im) in enumerate(items):
         im = im.copy(); im.thumbnail((cw, ch), Image.LANCZOS); x, y = i % n * cw, i // n * (ch + 26); sheet.paste(im, (x + (cw - im.width) // 2, y + 26), im); d.text((x + 8, y + 7), nm, fill=(30, 34, 44))

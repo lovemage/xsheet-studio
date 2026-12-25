@@ -19,11 +19,11 @@
   GET  /api/plate-frame?i=IDX&w=1280   one plate frame (JPEG) by source frame index
   POST /api/vlog/state          the editor's current (unsaved) project -> used by /api/layer and /api/frame
   GET  /api/layer?key=K&t=T&w=1280     one rendered layer (PNG with alpha): text:<id> | mask:<id> | shadow:<char>
-  GET  /api/host?char=ID&t=T   the layered host (xsheet/host.py) alone, PNG with alpha, 64 px * scale border
+  GET  /api/host?char=ID&t=T&w=1280   one layered host (xsheet/host.py) on a full transparent frame, PNG
   GET  /api/frame?t=T&w=1280    the exact Python frame (JPEG) — the editor's "exact preview"
   POST /api/track               run camera tracking (python -m xsheet track) -> summary
   POST /api/mask?mode=sky&id=skyline&region=0,610    make plate masks (python -m xsheet mask)"""
-import copy, hashlib, io, json, os, re, shutil, threading, time, webbrowser
+import copy, hashlib, io, json, math, os, re, shutil, threading, time, webbrowser
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 
@@ -178,12 +178,23 @@ class H(SimpleHTTPRequestHandler):
                 data = to_bytes(im, "PNG", q.get("w", [None])[0])
             return self._bin(data, "image/png")
         if u.path == "/api/host":
-            cid = q.get("char", [""])[0]; t = float(q.get("t", ["0"])[0])
-            with State.lock:
-                R = vlog_renderer()
-                if cid not in R.P["characters"] or not R.host(cid):
-                    return self._json({"ok": False, "error": f"no layered host '{cid}'"}, 404)
-                data = to_bytes(R.host_sprite(cid, t)[0], "PNG", None)
+            cid = q.get("char", [""])[0]
+            try:
+                t = float(q.get("t", ["0"])[0])
+                if not math.isfinite(t):
+                    raise ValueError("t is not a number")
+                with State.lock:
+                    R = vlog_renderer()
+                    if cid not in R.P["characters"] or not R.host(cid):
+                        return self._json({"ok": False, "error": f"no layered host '{cid}'"}, 404)
+                    from PIL import Image
+                    from . import timing as T
+                    im = Image.new("RGBA", (R.W, R.H), (0, 0, 0, 0)); s = T.char_state(R.P, cid, t, T.draw_clock(R.P, t))
+                    if s and s.get("action") is None:
+                        R.draw_host(im, cid, t, s)
+                    data = to_bytes(im, "PNG", q.get("w", [None])[0])
+            except (ValueError, KeyError, TypeError, OSError, ImportError) as e:
+                return self._json({"ok": False, "error": f"{type(e).__name__}: {e}"}, 400)
             return self._bin(data, "image/png")
         if u.path == "/api/frame":
             t = float(q.get("t", ["0"])[0])
@@ -200,7 +211,9 @@ class H(SimpleHTTPRequestHandler):
         return super().do_GET()
 
     def do_POST(self):
-        u = urlparse(self.path); q = parse_qs(u.query)
+        u = urlparse(self.path); q = parse_qs(u.query); origin = self.headers.get("Origin")
+        if origin and urlparse(origin).netloc != self.headers.get("Host"):      # another web page must not drive the editor
+            return self._json({"ok": False, "error": "cross-site request refused"}, 403)
         try:
             if u.path == "/api/project":
                 P = json.loads(self._body().decode("utf-8"))
@@ -214,9 +227,17 @@ class H(SimpleHTTPRequestHandler):
                 return self._json({"ok": True})
             if u.path == "/api/vlog/state":
                 P = json.loads(self._body().decode("utf-8"))
+                if not isinstance(P, dict) or not isinstance(P.get("characters"), dict):
+                    return self._json({"ok": False, "error": "not a project"}, 400)
+                stamp = []                                    # layers retouched or rebuilt while the editor is open
+                for C in P["characters"].values():
+                    rig = (C.get("host") or {}).get("rig") if isinstance(C, dict) else None
+                    if rig:
+                        d = os.path.dirname(inside(rig))
+                        stamp += [(e.name, e.stat().st_mtime_ns) for e in sorted(os.scandir(d), key=lambda e: e.name)] if os.path.isdir(d) else []
                 with State.lock:
                     State.vlogP = P
-                    State.rev = hashlib.md5(json.dumps(P, sort_keys=True).encode()).hexdigest()[:12]
+                    State.rev = hashlib.md5((json.dumps(P, sort_keys=True) + str(stamp)).encode()).hexdigest()[:12]
                 return self._json({"ok": True, "rev": State.rev})
             if u.path == "/api/track":
                 from .track import run as track_run

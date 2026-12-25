@@ -2,7 +2,7 @@
 import { S, on, emit, tr, changed, pushUndo, undo, redo, select } from "./state.js";
 import { $, clamp, el } from "./util.js";
 import { spriteAsync, pending } from "./assets.js";
-import { setupStage, renderStage, resizeStage, initPointer, setExplode, setExact } from "./stage.js";
+import { setupStage, renderStage, resizeStage, initPointer, setExplode, setExact, vlogForget } from "./stage.js";
 import { drawSheet, initSheet, resizeSheet, setView } from "./timeline.js";
 import { buildPanel, refreshFiles, syncPanel, loadVariants, showTab, applyVariantById } from "./panel.js";
 import { startAudio, stopAudio, preload, audioMissing, loadAudioFor, setMasterVolume } from "./audio.js";
@@ -55,7 +55,7 @@ async function loadProject() {
   S.P = normalize(await fetch("/api/project").then((r) => r.json()));
   await refreshFiles(); await loadVariants();
   document.title = `${S.P.title} — xsheet-studio`; $("#ptitle").textContent = S.P.title;
-  setupStage();
+  setupStage(); vlogForget();
   const rels = [...Object.values(S.P.characters).flatMap((C) => Object.values(C.cels)), ...S.P.props.map((p) => p.src)];
   let n = 0; status(tr("載入圖片…", "Loading images…"));
   await Promise.all(rels.map((r) => spriteAsync(r).finally(() => status(`${tr("載入圖片", "Loading images")} ${++n}/${rels.length}`))));
@@ -85,7 +85,7 @@ async function play() {
   }
   clock = startAudio(S.t, true);
 }
-function pause() { S.playing = false; playToken++; clock = null; $("#btnPlay").textContent = "▶"; stopAudio(); }
+function pause() { S.playing = false; playToken++; clock = null; $("#btnPlay").textContent = "▶"; stopAudio(); S.need = true; }
 /* the scheduled audio belongs to the old version: restart it from the playhead after an edit */
 function restartAudio() { if (!S.playing) return; const t = S.t; pause(); S.t = t; play(); }
 export function seek(t) { const was = S.playing; if (was) pause(); S.t = clamp(t, 0, S.P.duration); S.need = true; if (was) play(); }

@@ -241,12 +241,18 @@ def validate(project_dir, P=None):
         if not rig:
             continue
         check_file(rig, f"character '{cid}' host rig")
+        if not ((C.get("faces") or {}).get("default")):
+            warnings.append(f"character '{cid}' is a layered host without preview cels: the editor cannot show it while playing (run host-build)")
         if os.path.exists(os.path.join(root, rig)):
             try:
                 with open(os.path.join(root, rig), encoding="utf-8") as f:
                     J = json.load(f)
-                gestures[cid] = set(J["arms"])
-                for L in [J["body"], *J["hair"], *(e for k in ("arms", "eyes", "mouths", "faces") for e in J[k].values())]:
+                gestures[cid] = {g for g, a in J["arms"].items() if g != "rest" and not a.get("tween")}
+                for g, a in J["arms"].items():
+                    for v in a.get("via") or []:
+                        if v not in J["arms"]:
+                            errors.append(f"character '{cid}' host gesture '{g}' goes via unknown drawing '{v}'")
+                for L in [J["body"], *J.get("hair", []), *(e for k in ("arms", "eyes", "mouths", "faces") for e in J.get(k, {}).values())]:
                     check_file(os.path.join(os.path.dirname(rig), L["src"]).replace(os.sep, "/"), f"character '{cid}' host layer")
             except (ValueError, KeyError, TypeError) as e:
                 errors.append(f"character '{cid}' host rig unreadable ({type(e).__name__}: {e}) - run host-build again")
@@ -401,7 +407,7 @@ def animation_lint(P):
 
     for i, c in enumerate(P.get("clips") or []):
         if c.get("gesture") and c.get("t1", 0) - c.get("t0", 0) < 0.8:
-            out.append(f"anim: clip[{i}] gesture '{c['gesture']}' lasts {c['t1'] - c['t0']:.2f}s - arriving takes 0.4 s, hold it 0.4 s more")
+            out.append(f"anim: clip[{i}] gesture '{c['gesture']}' lasts {c.get('t1', 0) - c.get('t0', 0):.2f}s - arriving takes 0.4 s, hold it 0.4 s more")
         mv = c.get("move")
         if not mv:
             continue

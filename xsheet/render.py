@@ -594,10 +594,10 @@ class Renderer:
         s = T.char_state(self.P, cid, t, td)
         if s and cel_override and cel_override in C["cels"]:
             s = {**s, "cel": cel_override}
+        if s and s.get("action") is None and self.host(cid):  # layered host: breath, nod, face and arms are its own
+            return self.draw_host(f, cid, t, s, rest=bool(cel_override))
         if not s or s["cel"] not in C["cels"] or not os.path.exists(self.path(C["cels"][s["cel"]])):
             return
-        if s.get("action") is None and self.host(cid):  # layered host: breath, nod, face and arms are its own
-            return self.draw_host(f, cid, t, s, rest=bool(cel_override))
         im, (sax, say) = self.cel(cid, s["cel"])
         lv = self.live(cid) if s.get("action") is None and not s["flip"] else None
         if lv and not cel_override:                   # live: morphed mouth / eyes on the closed drawing of this pose

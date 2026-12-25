@@ -80,16 +80,20 @@ def char_state(P, cid, t, td):
                 "flip": bool(clip.get("flip", A.get("flip", False))), "bob": bob,
                 "breath": A.get("breath", True), "action": clip["action"], "frame": k, "sy": squash(C, t)}
     faces = C.get("faces") or {}
+    hosted = bool((C.get("host") or {}).get("rig")) and C["host"].get("enabled", True) is not False
     if not faces.get("default"):
+        if hosted:                                    # layered host without preview cels: the renderer draws the rig anyway
+            return {"cel": "", "align": "topleft", "off": (0.0, 0.0), "flip": False, "bob": 0, "breath": True,
+                    "action": None, "face": "default", "frame": 0, "sy": squash(C, t), "mouth": "closed"}
         return None                                   # no face set: only visible while a clip plays
     fc = active_clip(P, cid, td, "face")
     fname = face_cycle(C, fc["face"], t) if fc else None
     fs = faces.get(fname) if fc else None
-    if not fc:                                        # layered host: the still drawing of the gesture stands in for the rig
+    if hosted and not fc:                             # layered host: the still drawing of the gesture stands in for the rig
         gc = active_clip(P, cid, td, "gesture")
         if gc and "gesture_" + str(gc["gesture"]) in C["cels"]:
             gm = face_key(P, cid, t if mouth_realtime(P) else td)
-            return {"cel": "gesture_" + gc["gesture"], "align": "topleft", "off": (0.0, 0.0), "flip": False, "bob": 0, "breath": True,
+            return {"cel": "gesture_" + str(gc["gesture"]), "align": "topleft", "off": (0.0, 0.0), "flip": False, "bob": 0, "breath": True,
                     "action": None, "face": "default", "frame": 0, "sy": squash(C, t), "mouth": gm}
     fs = fs or faces["default"]
     m = face_key(P, cid, t if mouth_realtime(P) else td)

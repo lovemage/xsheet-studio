@@ -76,11 +76,11 @@ def pose_sheet(out, actions, cols=4, cell=512):
 
 # ------------------------------------------------------------------ finished sheet -> cels
 def read_cells(src, grid, n):
-    """-> list of (straight RGBA float picture, cell height).  A figure that pokes over its cell border stays whole."""
+    """-> list of straight RGBA float pictures, one per cell.  A figure that pokes over its cell border stays whole."""
     from .host_build import key
     if os.path.splitext(src)[1].lower() in (".gif", ".mp4", ".mov", ".webm"):
         with tempfile.TemporaryDirectory() as tmp:
-            r = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-vsync", "0", os.path.join(tmp, "%05d.png")], capture_output=True, text=True)
+            r = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-vsync", "0", "-pix_fmt", "rgba", os.path.join(tmp, "%05d.png")], capture_output=True, text=True)
             fr = sorted(os.listdir(tmp))
             if not fr:
                 sys.exit(f"cannot read {src}: {r.stderr[:300]}")
@@ -91,6 +91,8 @@ def read_cells(src, grid, n):
         cols, rows = (int(v) for v in grid.lower().split("x"))
     except ValueError:
         sys.exit(f"--grid wants COLSxROWS, e.g. 4x4 (got '{grid}')")
+    if cols < 1 or rows < 1:
+        sys.exit(f"--grid wants COLSxROWS, e.g. 4x4 (got '{grid}')")
     if n > cols * rows:
         sys.exit(f"--actions asks for {n} frames, a {grid} sheet has {cols * rows}")
     a = key(src); H, W = a.shape[:2]; cw, ch = W / cols, H / rows
@@ -99,9 +101,9 @@ def read_cells(src, grid, n):
     for i in range(1, cnt):
         if st[i][4] >= 0.00012 * cw * ch:
             own[i] = min(rows - 1, int(cen[i][1] / ch)) * cols + min(cols - 1, int(cen[i][0] / cw))
-    who = own[lab]; out = []; pad = int(0.35 * max(cw, ch))
+    who = own[lab]; out = []; pad = int(0.35 * max(cw, ch)); b = np.pad(a, ((pad, pad), (pad, pad), (0, 0)))
     for i in range(n):
-        near = cv2.dilate((who == i).astype(np.uint8), np.ones((3, 3), np.uint8)); b = np.pad(a, ((pad, pad), (pad, pad), (0, 0))); m = np.pad(near, pad)
+        near = cv2.dilate((who == i).astype(np.uint8), np.ones((3, 3), np.uint8)); m = np.pad(near, pad)
         x0, y0 = int(i % cols * cw), int(i // cols * ch); w2, h2 = int(cw) + 2 * pad, int(ch) + 2 * pad
         c = b[y0:y0 + h2, x0:x0 + w2].copy(); c[..., 3] *= m[y0:y0 + h2, x0:x0 + w2]; out.append(c)
     return out
@@ -118,7 +120,7 @@ def cut(project, char, src, grid, actions, height=900, hold=1, once=(), air=()):
         ys, xs = np.nonzero(c[..., 3] > 0.5)
         if len(xs) < 200:
             sys.exit(f"cell {i + 1} is empty")
-        top, bot = ys.min(), ys.max(); up = ys < top + 0.45 * (bot - top)
+        top, bot = ys.min(), ys.max(); up = ys <= top + 0.45 * (bot - top)
         info.append((top, bot, float(np.median(xs[up])), xs.min(), xs.max()))         # x anchor = head and chest, not the swinging legs
     hs = np.array([b - t for t, b, *_ in info], float); s = height / np.median(hs[:acts[0][1]]); rel = f"assets/characters/{char}/motion"
     root = os.path.abspath(project); dst = os.path.join(root, rel); os.makedirs(dst, exist_ok=True)

@@ -25,6 +25,7 @@ export function setupStage() {
 /* The plate frames and the text / mask / shadow layers are rendered by the Python server (/api/plate-frame,
    /api/layer) so the preview is the export.  Characters are drawn here as usual and follow the camera track
    (T.trackMatrix).  "Exact preview" (S.exact) shows the whole Python frame instead. */
+export function vlogForget() { VL.posted = ""; }         // project reloaded: ask the server again (layers may have changed on disk)
 const VL = { info: null, infoKey: null, track: null, trackSrc: null, imgs: new Map(), posted: "", rev: "", posting: false };
 export const isVlog = () => T.isVlog(S.P);
 function vlogSync() {                       // post unsaved edits so server layers match the editor
@@ -58,13 +59,13 @@ function charTrack(C, t) {
 function serverImage(key, src) {
   let e = VL.imgs.get(key);
   if (!e) { e = { src: null, img: null, loading: null }; VL.imgs.set(key, e); }
-  if (e.src !== src && e.loading !== src) {
+  if (e.src !== src && e.loading !== src && e.failed !== src) {
     e.loading = src; const im = new Image();
     im.onload = () => { if (e.loading === src) { e.img = im; e.src = src; e.loading = null; S.need = true; } };
-    im.onerror = () => { if (e.loading === src) e.loading = null; };
+    im.onerror = () => { if (e.loading === src) { e.loading = null; e.failed = src; } };
     im.src = src;
   }
-  if (e.src !== src) S.need = true;
+  if (e.src !== src && e.failed !== src) S.need = true;
   return e.img;
 }
 function plateFrame(t) {
@@ -286,7 +287,7 @@ function drawChar(g, cid, t, td, hits) {
   }
   let hostIm = null;                                    // layered host: the rig itself (Python) while paused, its still cels while playing
   if (C.host && C.host.rig && C.host.enabled !== false && st.action == null && !S.playing && VL.rev)
-    hostIm = serverImage("host:" + cid, `/api/host?char=${encodeURIComponent(cid)}&t=${(Math.round(t * 60) / 60).toFixed(4)}&rev=${VL.rev}`);
+    hostIm = serverImage("host:" + cid, `/api/host?char=${encodeURIComponent(cid)}&t=${(Math.round(t * 60) / 60).toFixed(4)}&w=${PW}&x=${C.x}&y=${C.y}&rev=${VL.rev}`);
   if (C.shadow && C.shadow.enabled && !S.hidden["shadow:" + cid]) {          // contact + cast shadow (server)
     const sh = layerImage("shadow:" + cid, t); if (sh) g.drawImage(sh, 0, 0, PW, PH);
   }
@@ -295,8 +296,8 @@ function drawChar(g, cid, t, td, hits) {
   if (!S.hidden["char:" + cid]) {
     const sy = st.sy ?? 1;
     if (hostIm) {
-      g.save(); if (C.clip_y != null) { g.beginPath(); g.rect(0, 0, PW, C.clip_y * SC); g.clip(); }
-      g.drawImage(hostIm, pyround(C.x - 64 * s) * SC, pyround(C.y - 64 * s) * SC, hostIm.width * SC, hostIm.height * SC); g.restore();
+      const q = new URLSearchParams(VL.imgs.get("host:" + cid).src);         // while dragging: shift the last picture until the new one is there
+      g.drawImage(hostIm, (C.x - q.get("x")) * SC, (C.y - q.get("y")) * SC, PW, PH);
     } else if (Math.abs(sy - 1) >= 1e-3) {             // squash & stretch around the feet (sx = 1/sy), like render.py
       const [sx, sy2] = M.squashScale(sy, C.squash_area !== false), center = C.squash_anchor === "center";
       const ax = center ? sp.w * s / 2 : st.flip ? sp.w * s - sp.ax * s : sp.ax * s, ay = center ? sp.h * s / 2 : sp.ay * s;

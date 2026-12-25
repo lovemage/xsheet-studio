@@ -11,7 +11,7 @@ Nano Banana 3 有兩件事做得很好，這個版本就是照著這兩件事設
 
 | 你要的 | 用哪個 | 需要幾張圖 |
 |---|---|---|
-| 正面半身主持人：講話、手勢、表情、頭髮飄動 | **分層主持人**（`gen` → `host-build`） | 範例 18 張 |
+| 正面半身主持人：講話、手勢、表情、頭髮飄動 | **分層主持人**（`gen` → `host-build`） | 範例 19 張（1 張基礎圖＋18 次修改） |
 | 全身走路、跑步、跳躍、揮手 | **連續動作表**（`pose-sheet` → `sheet`） | 1 張 |
 
 安裝：`pip install -r requirements-vlog.txt`（需要 OpenCV）。
@@ -30,7 +30,7 @@ python -m xsheet render examples/host-demo     # 輸出 MP4
 
 ### 1. 寫 `assets/characters/<id>/shots.json`
 
-第一張 `base` 是完整描述，其他每一張都是「改 base 的一個地方」：
+第一張 `base` 是完整描述，其他每一張都只改前面某一張圖的一個地方：
 
 ```jsonc
 {"aspect": "3:4",

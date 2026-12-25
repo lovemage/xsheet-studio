@@ -119,7 +119,8 @@ Its `cels` stay as stills for the editor's playback. Whenever no `action` clip p
 { "char": "mina", "gesture": "wave", "t0": 0.4, "t1": 2.7, "move_style": "snap" }   // clip; back to rest when none plays
 ```
 
-The host has its own breathing and nods, so set the character's `breath.amp` and `nod.amp` to 0. Not supported on a host: `flip`, `clips[].move`, `track_bind`, `shadow`, `frame`, `live`.
+The host has its own breathing and nods, so set the character's `breath.amp` and `nod.amp` to 0. `squash`, `hue_shift`, `clip_y`, `show`, and in vlog mode `track_bind`, `shadow`, `frame` and `relight` work as usual. Not used while the rig draws: `live`, `idle`, `smear`, `tremble`, and `flip` / `move` (they belong to action clips).
+Gestures less than 0.46 s apart go straight from one to the next.
 
 ### Dialogue
 
