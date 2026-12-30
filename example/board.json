@@ -1,0 +1,190 @@
+{
+ "title": {
+  "en": "Pearl Cat",
+  "zh-TW": "珍珠貓",
+  "zh-CN": "珍珠猫"
+ },
+ "steps": [
+  "plan",
+  "visual",
+  "build",
+  "final"
+ ],
+ "stepNames": {
+  "plan": {
+   "en": "Plan",
+   "zh-TW": "計畫",
+   "zh-CN": "计划"
+  },
+  "visual": {
+   "en": "Visuals",
+   "zh-TW": "畫面",
+   "zh-CN": "画面"
+  },
+  "build": {
+   "en": "Build",
+   "zh-TW": "製作",
+   "zh-CN": "制作"
+  }
+ },
+ "scenes": [
+  {
+   "id": "loop",
+   "title": {
+    "en": "Core loop",
+    "zh-TW": "核心玩法",
+    "zh-CN": "核心玩法"
+   },
+   "thumb": "media/play.jpg",
+   "steps": {
+    "plan": "ok",
+    "visual": "ok",
+    "build": "review"
+   },
+   "blocks": [
+    {
+     "type": "text",
+     "step": "plan",
+     "text": {
+      "en": "Move the cat, catch the pearls, let the ice cubes fall. One round is 30 seconds.",
+      "zh-TW": "移動貓咪接住珍珠，讓冰塊掉下去。一局三十秒。",
+      "zh-CN": "移动猫咪接住珍珠，让冰块掉下去。一局三十秒。"
+     }
+    },
+    {
+     "type": "table",
+     "step": "plan",
+     "rows": [
+      [
+       {
+        "en": "What",
+        "zh-TW": "項目",
+        "zh-CN": "项目"
+       },
+       {
+        "en": "Rule",
+        "zh-TW": "規則",
+        "zh-CN": "规则"
+       }
+      ],
+      [
+       {
+        "en": "Pearl",
+        "zh-TW": "珍珠",
+        "zh-CN": "珍珠"
+       },
+       "+1"
+      ],
+      [
+       {
+        "en": "Ice cube",
+        "zh-TW": "冰塊",
+        "zh-CN": "冰块"
+       },
+       "-3"
+      ],
+      [
+       {
+        "en": "Speed",
+        "zh-TW": "速度",
+        "zh-CN": "速度"
+       },
+       {
+        "en": "Faster every second",
+        "zh-TW": "每一秒都變快",
+        "zh-CN": "每一秒都变快"
+       }
+      ]
+     ]
+    },
+    {
+     "type": "images",
+     "step": "visual",
+     "items": [
+      {
+       "src": "media/play.jpg",
+       "caption": {
+        "en": "The cat stays at the bottom. Score left, time right.",
+        "zh-TW": "貓咪在下方，左邊分數，右邊時間。",
+        "zh-CN": "猫咪在下方，左边分数，右边时间。"
+       }
+      }
+     ]
+    },
+    {
+     "type": "text",
+     "step": "build",
+     "text": {
+      "en": "Playable. Open play/index.html in this folder, play one round, then write a note on the picture.",
+      "zh-TW": "可以玩了。打開這個資料夾的 play/index.html 玩一局，再到圖片上寫註記。",
+      "zh-CN": "可以玩了。打开这个文件夹的 play/index.html 玩一局，再到图片上写批注。"
+     }
+    },
+    {
+     "type": "images",
+     "step": "build",
+     "items": [
+      {
+       "src": "media/play.jpg"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "title",
+   "title": {
+    "en": "Title screen",
+    "zh-TW": "標題畫面",
+    "zh-CN": "标题画面"
+   },
+   "thumb": "media/title.jpg",
+   "steps": {
+    "plan": "ok",
+    "visual": "review"
+   },
+   "blocks": [
+    {
+     "type": "text",
+     "step": "plan",
+     "text": {
+      "en": "The game itself is the title screen. One tap starts it.",
+      "zh-TW": "標題直接疊在遊戲畫面上，點一下就開始。",
+      "zh-CN": "标题直接叠在游戏画面上，点一下就开始。"
+     }
+    },
+    {
+     "type": "images",
+     "step": "visual",
+     "items": [
+      {
+       "src": "media/title.jpg"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sound",
+   "title": {
+    "en": "Sound",
+    "zh-TW": "聲音",
+    "zh-CN": "声音"
+   },
+   "steps": {
+    "plan": "review"
+   },
+   "blocks": [
+    {
+     "type": "text",
+     "step": "plan",
+     "text": {
+      "en": "A soft pop for a pearl, a glass clink for ice, a bell in the last five seconds. No music. Is that right?",
+      "zh-TW": "接到珍珠是輕輕的啵一聲，碰到冰塊是玻璃聲，最後五秒有鈴聲。沒有音樂。這樣可以嗎？",
+      "zh-CN": "接到珍珠是轻轻的啵一声，碰到冰块是玻璃声，最后五秒有铃声。没有音乐。这样可以吗？"
+     }
+    }
+   ]
+  }
+ ]
+}

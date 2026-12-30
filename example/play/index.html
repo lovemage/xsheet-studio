@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pearl Cat</title>
+<style>*{box-sizing:border-box}body{margin:0;height:100dvh;display:grid;place-items:center;background:#2b1d16;overflow:hidden}
+canvas{display:block;width:min(100vw,177.78dvh);aspect-ratio:16/9;touch-action:none;cursor:none}</style></head><body><canvas width="1280" height="720"></canvas>
+<script>
+// Pearl Cat: move the cat, catch the pearls, let the ice cubes fall. 30 seconds.
+const c=document.querySelector('canvas'),g=c.getContext('2d'),q=new URLSearchParams(location.search),load=s=>{const i=new Image;i.src=s;return i},shop=load('shop.jpg'),cat=load('cat.png');
+let x=640,goal=640,t=30,score=0,on=false,done=false,things=[],pops=[],next=0,last=0,shake=0,keys={};
+const start=()=>{t=30;score=0;things=[];pops=[];next=0;on=true;done=false};
+const at=e=>{const r=c.getBoundingClientRect();goal=(e.clientX-r.left)/r.width*1280};
+c.addEventListener('pointermove',at);c.addEventListener('pointerdown',e=>{at(e);if(!on)start()});
+addEventListener('keydown',e=>{keys[e.key]=true;if(!on&&(e.key===' '||e.key==='Enter'))start()});addEventListener('keyup',e=>keys[e.key]=false);
+let word=(s,X,Y,z,a='center')=>{g.font=`800 ${z}px system-ui,sans-serif`;g.textAlign=a;g.lineJoin='round';g.lineWidth=z/5;g.strokeStyle='#3a2318';g.fillStyle='#fff6e2';g.strokeText(s,X,Y);g.fillText(s,X,Y)};
+function step(d){goal+=((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*900*d;goal=Math.max(110,Math.min(1170,goal));x+=(goal-x)*Math.min(1,d*14);shake=Math.max(0,shake-d*3);
+ if(!on)return;t-=d;next-=d;if(next<0){next=.32+t*.012;things.push({x:90+Math.random()*1100,y:-40,v:260+(30-t)*9,ice:Math.random()<.24,a:Math.random()*6})}
+ for(const o of things){o.y+=o.v*d;o.a+=d*2;if(!o.hit&&o.y>520&&o.y<610&&Math.abs(o.x-x)<100){o.hit=true;score=Math.max(0,score+(o.ice?-3:1));if(o.ice)shake=1;pops.push({x:o.x,y:510,s:o.ice?'-3':'+1',l:.7})}}
+ things=things.filter(o=>!o.hit&&o.y<760);pops=pops.filter(p=>(p.l-=d)>0&&(p.y-=90*d));if(t<=0){t=0;on=false;done=true}}
+function draw(){g.setTransform(1,0,0,1,Math.sin(shake*40)*shake*12,0);if(shop.width){const k=Math.max(1280/shop.width,720/shop.height);g.drawImage(shop,640-shop.width*k/2,360-shop.height*k/2,shop.width*k,shop.height*k)}
+ for(const o of things){g.save();g.translate(o.x,o.y);if(o.ice){g.rotate(o.a);g.fillStyle='#d8f3ffdd';g.strokeStyle='#5aa9cf';g.lineWidth=5;g.beginPath();g.roundRect(-26,-26,52,52,10);g.fill();g.stroke()}
+  else{g.fillStyle='#3b2016';g.beginPath();g.arc(0,0,25,0,7);g.fill();g.fillStyle='#fff9';g.beginPath();g.arc(-8,-9,7,0,7);g.fill()}g.restore()}
+ if(cat.width){const h=210,w=cat.width*h/cat.height;g.drawImage(cat,x-w/2,700-h,w,h)}
+ for(const p of pops){g.globalAlpha=Math.min(1,p.l*2);word(p.s,p.x,p.y,54);g.globalAlpha=1}
+ word(String(score),44,84,72,'left');word(t.toFixed(0),1236,84,72,'right');
+ if(!on){word(done?String(score):'Pearl Cat',640,300,done?170:120);word(done?'Tap to play again':'Tap to start',640,390,44)}}
+const run=n=>{const d=Math.min(.04,(n-last)/1000||0);last=n;step(d);draw();requestAnimationFrame(run)};requestAnimationFrame(run);
+if(q.has('shot')){start();for(let i=0;i<420;i++){const p=things.filter(o=>!o.ice).sort((a,b)=>b.y-a.y)[0];if(p)goal=p.x;step(1/60)}on=false;step=()=>{};const w=word;word=(s,...a)=>s.startsWith('Tap')||s==='Pearl Cat'?0:w(s,...a)}
+</script></body></html>
