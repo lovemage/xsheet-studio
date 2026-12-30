@@ -1,0 +1,685 @@
+{
+ "slots": [
+  {
+   "id": "style",
+   "name": {
+    "zh": "動畫風格",
+    "en": "Animation"
+   },
+   "options": [
+    {
+     "id": "after",
+     "name": {
+      "zh": "套用 12 原則（AFTER）",
+      "en": "12 principles (AFTER)"
+     },
+     "patch": {
+      "clips": [
+       {
+        "char": "mochi",
+        "action": "crouch",
+        "t0": 1.0,
+        "t1": 1.25,
+        "move": {
+         "from": [
+          0,
+          0
+         ],
+         "to": [
+          0,
+          0
+         ]
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "jump",
+        "t0": 1.25,
+        "t1": 1.75,
+        "move": {
+         "from": [
+          0,
+          0
+         ],
+         "to": [
+          370,
+          -100
+         ],
+         "arc": 200,
+         "ease_x": "linear"
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "land",
+        "t0": 1.75,
+        "t1": 2.0,
+        "move": {
+         "from": [
+          370,
+          -100
+         ],
+         "to": [
+          370,
+          -100
+         ]
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "idle",
+        "t0": 2.0,
+        "t1": 2.6,
+        "move": {
+         "from": [
+          370,
+          -100
+         ],
+         "to": [
+          373,
+          -100
+         ],
+         "ease": "out"
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "crouch",
+        "t0": 2.6,
+        "t1": 2.85,
+        "move": {
+         "from": [
+          373,
+          -100
+         ],
+         "to": [
+          373,
+          -100
+         ]
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "jump",
+        "t0": 2.85,
+        "t1": 3.4,
+        "move": {
+         "from": [
+          373,
+          -100
+         ],
+         "to": [
+          730,
+          -180
+         ],
+         "arc": 230,
+         "ease_x": "linear"
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "land",
+        "t0": 3.4,
+        "t1": 3.62,
+        "move": {
+         "from": [
+          730,
+          -180
+         ],
+         "to": [
+          730,
+          -180
+         ]
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "idle",
+        "t0": 3.62,
+        "t1": 4.3,
+        "move": {
+         "from": [
+          730,
+          -180
+         ],
+         "to": [
+          733,
+          -180
+         ],
+         "ease": "out"
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "look",
+        "t0": 4.3,
+        "t1": 4.42,
+        "move": {
+         "from": [
+          733,
+          -180
+         ],
+         "to": [
+          733,
+          -180
+         ]
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "shock",
+        "t0": 4.42,
+        "t1": 4.75,
+        "move": {
+         "from": [
+          733,
+          -180
+         ],
+         "to": [
+          733,
+          -180
+         ],
+         "arc": 70
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "shock",
+        "t0": 4.75,
+        "t1": 5.1,
+        "move": {
+         "from": [
+          733,
+          -180
+         ],
+         "to": [
+          733,
+          -180
+         ]
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "strain",
+        "t0": 5.1,
+        "t1": 5.9,
+        "move": {
+         "from": [
+          733,
+          -180
+         ],
+         "to": [
+          733,
+          -180
+         ]
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "crouch",
+        "t0": 5.9,
+        "t1": 6.15,
+        "move": {
+         "from": [
+          733,
+          -180
+         ],
+         "to": [
+          733,
+          -180
+         ]
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "dash",
+        "t0": 6.15,
+        "t1": 6.35,
+        "move": {
+         "from": [
+          733,
+          -180
+         ],
+         "to": [
+          1750,
+          -180
+         ],
+         "ease": "inExpo"
+        }
+       }
+      ],
+      "characters": {
+       "mochi": {
+        "squash": [
+         [
+          1.0,
+          1.0
+         ],
+         [
+          1.2,
+          0.8
+         ],
+         [
+          1.25,
+          0.8
+         ],
+         [
+          1.29,
+          1.25,
+          "out"
+         ],
+         [
+          1.5,
+          1.0
+         ],
+         [
+          1.72,
+          1.08
+         ],
+         [
+          1.76,
+          0.72,
+          "in"
+         ],
+         [
+          1.88,
+          1.06,
+          "out"
+         ],
+         [
+          1.98,
+          1.0
+         ],
+         [
+          2.6,
+          1.0
+         ],
+         [
+          2.8,
+          0.8
+         ],
+         [
+          2.85,
+          0.8
+         ],
+         [
+          2.89,
+          1.25,
+          "out"
+         ],
+         [
+          3.12,
+          1.0
+         ],
+         [
+          3.37,
+          1.08
+         ],
+         [
+          3.41,
+          0.72,
+          "in"
+         ],
+         [
+          3.53,
+          1.06,
+          "out"
+         ],
+         [
+          3.63,
+          1.0
+         ],
+         [
+          4.42,
+          1.0
+         ],
+         [
+          4.46,
+          1.18,
+          "out"
+         ],
+         [
+          4.62,
+          1.0
+         ],
+         [
+          4.75,
+          0.85
+         ],
+         [
+          4.85,
+          1.0
+         ],
+         [
+          5.9,
+          1.0
+         ],
+         [
+          6.1,
+          0.82
+         ],
+         [
+          6.15,
+          0.82
+         ],
+         [
+          6.19,
+          1.2,
+          "out"
+         ]
+        ],
+        "tremble": [
+         {
+          "t0": 5.1,
+          "t1": 5.85,
+          "amp": 2,
+          "head_y": 0.42,
+          "seed": 3
+         }
+        ],
+        "smear": [
+         {
+          "t0": 6.31,
+          "t1": 6.345,
+          "ghosts": 4,
+          "stretch": 0.8,
+          "alpha": 0.5
+         }
+        ],
+        "breath": {
+         "period": 2.8,
+         "amp": 2,
+         "phase": 0
+        },
+        "actions": {
+         "land": {
+          "fx": [
+           {
+            "frames": [
+             0
+            ],
+            "type": "puff",
+            "dx": 150,
+            "dy": 300,
+            "scale": 0.8
+           }
+          ]
+         }
+        }
+       }
+      },
+      "props": {
+       "scarf": {
+        "follow": {
+         "char": "mochi",
+         "dx": 72,
+         "dy": 200,
+         "pivot": [
+          14,
+          30
+         ],
+         "freq": 2.6,
+         "damping": 0.2,
+         "swing": 0.45,
+         "swing_y": 0.35,
+         "max_deg": 40
+        }
+       }
+      },
+      "camera": [
+       {
+        "t0": 1.76,
+        "t1": 1.76,
+        "zoom": 1.0,
+        "cx": 960,
+        "cy": 540,
+        "shake": 8,
+        "shake_dur": 0.15
+       },
+       {
+        "t0": 3.41,
+        "t1": 3.41,
+        "zoom": 1.0,
+        "cx": 960,
+        "cy": 540,
+        "shake": 10,
+        "shake_dur": 0.15
+       }
+      ],
+      "effects": {
+       "speedlines": [
+        {
+         "t0": 6.18,
+         "t1": 6.4,
+         "angle": 0,
+         "density": 36,
+         "alpha": 0.55,
+         "color": [
+          255,
+          255,
+          255
+         ]
+        }
+       ],
+       "fx": [
+        {
+         "t": 1.25,
+         "type": "puff",
+         "char": "mochi",
+         "dx": 150,
+         "dy": 300,
+         "scale": 0.9
+        },
+        {
+         "t": 2.85,
+         "type": "puff",
+         "char": "mochi",
+         "dx": 150,
+         "dy": 300,
+         "scale": 0.9
+        },
+        {
+         "t": 3.41,
+         "type": "impact",
+         "char": "mochi",
+         "dx": 150,
+         "dy": 300,
+         "scale": 0.8
+        },
+        {
+         "t": 4.42,
+         "type": "shock",
+         "char": "mochi",
+         "dx": 150,
+         "dy": 150,
+         "scale": 1.3
+        },
+        {
+         "t": 4.44,
+         "type": "sweat",
+         "char": "mochi",
+         "dx": 215,
+         "dy": 110,
+         "dir": 1
+        },
+        {
+         "t": 5.35,
+         "type": "sweat",
+         "char": "mochi",
+         "dx": 80,
+         "dy": 110,
+         "dir": -1,
+         "drops": 1
+        },
+        {
+         "t": 6.15,
+         "type": "puff",
+         "char": "mochi",
+         "dx": 120,
+         "dy": 300,
+         "side": "left",
+         "scale": 1.2
+        }
+       ]
+      }
+     }
+    },
+    {
+     "id": "before",
+     "name": {
+      "zh": "只排關鍵姿勢、線性等速（BEFORE）",
+      "en": "Key poses, linear (BEFORE)"
+     },
+     "patch": {
+      "clips": [
+       {
+        "char": "mochi",
+        "action": "idle",
+        "t0": 1.0,
+        "t1": 1.75,
+        "move": {
+         "from": [
+          0,
+          0
+         ],
+         "to": [
+          370,
+          -100
+         ]
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "idle",
+        "t0": 1.75,
+        "t1": 2.85,
+        "move": {
+         "from": [
+          370,
+          -100
+         ],
+         "to": [
+          373,
+          -100
+         ]
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "idle",
+        "t0": 2.85,
+        "t1": 3.4,
+        "move": {
+         "from": [
+          373,
+          -100
+         ],
+         "to": [
+          730,
+          -180
+         ]
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "idle",
+        "t0": 3.4,
+        "t1": 4.42,
+        "move": {
+         "from": [
+          730,
+          -180
+         ],
+         "to": [
+          730,
+          -180
+         ]
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "shock",
+        "t0": 4.42,
+        "t1": 5.1,
+        "move": {
+         "from": [
+          730,
+          -180
+         ],
+         "to": [
+          730,
+          -180
+         ]
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "strain",
+        "t0": 5.1,
+        "t1": 5.9,
+        "move": {
+         "from": [
+          730,
+          -180
+         ],
+         "to": [
+          730,
+          -180
+         ]
+        }
+       },
+       {
+        "char": "mochi",
+        "action": "idle",
+        "t0": 5.9,
+        "t1": 6.35,
+        "move": {
+         "from": [
+          730,
+          -180
+         ],
+         "to": [
+          1750,
+          -180
+         ]
+        }
+       }
+      ],
+      "characters": {
+       "mochi": {
+        "squash": [],
+        "tremble": [],
+        "smear": [],
+        "breath": {
+         "period": 2.8,
+         "amp": 0,
+         "phase": 0
+        },
+        "actions": {
+         "land": {
+          "fx": []
+         }
+        }
+       }
+      },
+      "props": {
+       "scarf": {
+        "follow": {
+         "freq": 40,
+         "damping": 1.0,
+         "swing": 0,
+         "swing_y": 0
+        }
+       }
+      },
+      "camera": [],
+      "effects": {
+       "speedlines": [],
+       "fx": []
+      }
+     }
+    }
+   ]
+  }
+ ]
+}

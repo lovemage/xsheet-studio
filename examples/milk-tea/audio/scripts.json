@@ -1,0 +1,7453 @@
+{
+ "s1": {
+  "name": [
+   "點餐考試篇",
+   "The ordering exam"
+  ],
+  "duration": 33.37,
+  "dialogue": [
+   {
+    "id": "01",
+    "char": "student",
+    "text": "老闆，我要一杯奶茶。",
+    "t": 3.1,
+    "audio": "audio/lines/01_student.mp3",
+    "dur": 2.2988,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "half"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.5833,
+      "half"
+     ],
+     [
+      0.6667,
+      "closed"
+     ],
+     [
+      1.0,
+      "open"
+     ],
+     [
+      1.1667,
+      "half"
+     ],
+     [
+      1.3333,
+      "open"
+     ],
+     [
+      1.4167,
+      "half"
+     ],
+     [
+      1.5,
+      "open"
+     ],
+     [
+      1.6667,
+      "half"
+     ],
+     [
+      2.0,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/lines/01_student.mp3",
+      "dur": 2.2988,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.5833,
+        "half"
+       ],
+       [
+        0.6667,
+        "closed"
+       ],
+       [
+        1.0,
+        "open"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.3333,
+        "open"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.5,
+        "open"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        2.0,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "02",
+    "char": "clerk",
+    "text": "甜度呢？",
+    "t": 5.7488,
+    "audio": "audio/lines/02_clerk.mp3",
+    "dur": 1.2539,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.4167,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "open"
+     ],
+     [
+      0.8333,
+      "half"
+     ],
+     [
+      0.9167,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/lines/02_clerk.mp3",
+      "dur": 1.2539,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.4167,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.8333,
+        "half"
+       ],
+       [
+        0.9167,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s1/02_clerk_b.mp3",
+      "dur": 1.2887,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.3333,
+        "half"
+       ],
+       [
+        0.4167,
+        "open"
+       ],
+       [
+        0.5,
+        "half"
+       ],
+       [
+        0.5833,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.9167,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.05,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "03",
+    "char": "student",
+    "text": "呃……甜的？",
+    "t": 7.3875,
+    "audio": "audio/lines/03_student.mp3",
+    "dur": 2.0201,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.8333,
+      "closed"
+     ],
+     [
+      1.25,
+      "half"
+     ],
+     [
+      1.3333,
+      "open"
+     ],
+     [
+      1.4167,
+      "half"
+     ],
+     [
+      1.5,
+      "open"
+     ],
+     [
+      1.6667,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/lines/03_student.mp3",
+      "dur": 2.0201,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.8333,
+        "closed"
+       ],
+       [
+        1.25,
+        "half"
+       ],
+       [
+        1.3333,
+        "open"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.5,
+        "open"
+       ],
+       [
+        1.6667,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 0.95,
+     "emotion": "surprised"
+    }
+   },
+   {
+    "id": "04",
+    "char": "clerk",
+    "text": "全糖、少糖、半糖、微糖、一分糖、無糖？",
+    "t": 9.7576,
+    "audio": "audio/lines/04_clerk.mp3",
+    "dur": 3.9358,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "half"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "closed"
+     ],
+     [
+      0.8333,
+      "half"
+     ],
+     [
+      0.9167,
+      "open"
+     ],
+     [
+      1.0,
+      "half"
+     ],
+     [
+      1.3333,
+      "closed"
+     ],
+     [
+      1.4167,
+      "half"
+     ],
+     [
+      1.5,
+      "open"
+     ],
+     [
+      1.5833,
+      "half"
+     ],
+     [
+      1.8333,
+      "closed"
+     ],
+     [
+      2.0,
+      "open"
+     ],
+     [
+      2.1667,
+      "closed"
+     ],
+     [
+      2.25,
+      "half"
+     ],
+     [
+      2.4167,
+      "closed"
+     ],
+     [
+      2.5833,
+      "open"
+     ],
+     [
+      2.6667,
+      "half"
+     ],
+     [
+      2.75,
+      "open"
+     ],
+     [
+      2.8333,
+      "closed"
+     ],
+     [
+      2.9167,
+      "half"
+     ],
+     [
+      3.0833,
+      "closed"
+     ],
+     [
+      3.25,
+      "open"
+     ],
+     [
+      3.4167,
+      "closed"
+     ],
+     [
+      3.5,
+      "half"
+     ],
+     [
+      3.5833,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/lines/04_clerk.mp3",
+      "dur": 3.9358,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "closed"
+       ],
+       [
+        0.8333,
+        "half"
+       ],
+       [
+        0.9167,
+        "open"
+       ],
+       [
+        1.0,
+        "half"
+       ],
+       [
+        1.3333,
+        "closed"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.5,
+        "open"
+       ],
+       [
+        1.5833,
+        "half"
+       ],
+       [
+        1.8333,
+        "closed"
+       ],
+       [
+        2.0,
+        "open"
+       ],
+       [
+        2.1667,
+        "closed"
+       ],
+       [
+        2.25,
+        "half"
+       ],
+       [
+        2.4167,
+        "closed"
+       ],
+       [
+        2.5833,
+        "open"
+       ],
+       [
+        2.6667,
+        "half"
+       ],
+       [
+        2.75,
+        "open"
+       ],
+       [
+        2.8333,
+        "closed"
+       ],
+       [
+        2.9167,
+        "half"
+       ],
+       [
+        3.0833,
+        "closed"
+       ],
+       [
+        3.25,
+        "open"
+       ],
+       [
+        3.4167,
+        "closed"
+       ],
+       [
+        3.5,
+        "half"
+       ],
+       [
+        3.5833,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s1/04_clerk_b.mp3",
+      "dur": 3.9474,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.1667,
+        "half"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5833,
+        "closed"
+       ],
+       [
+        0.75,
+        "half"
+       ],
+       [
+        0.8333,
+        "open"
+       ],
+       [
+        0.9167,
+        "half"
+       ],
+       [
+        1.0,
+        "closed"
+       ],
+       [
+        1.0833,
+        "half"
+       ],
+       [
+        1.1667,
+        "closed"
+       ],
+       [
+        1.4167,
+        "open"
+       ],
+       [
+        1.5833,
+        "closed"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        1.75,
+        "closed"
+       ],
+       [
+        2.0833,
+        "open"
+       ],
+       [
+        2.1667,
+        "half"
+       ],
+       [
+        2.25,
+        "closed"
+       ],
+       [
+        2.3333,
+        "half"
+       ],
+       [
+        2.4167,
+        "closed"
+       ],
+       [
+        2.6667,
+        "open"
+       ],
+       [
+        2.75,
+        "half"
+       ],
+       [
+        2.8333,
+        "open"
+       ],
+       [
+        2.9167,
+        "closed"
+       ],
+       [
+        3.0,
+        "half"
+       ],
+       [
+        3.0833,
+        "closed"
+       ],
+       [
+        3.3333,
+        "half"
+       ],
+       [
+        3.4167,
+        "open"
+       ],
+       [
+        3.5,
+        "half"
+       ],
+       [
+        3.6667,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.2,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "05",
+    "char": "student",
+    "text": "半糖。",
+    "t": 14.055,
+    "audio": "audio/lines/05_student.mp3",
+    "dur": 1.1,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5833,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "open"
+     ],
+     [
+      0.8333,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/lines/05_student.mp3",
+      "dur": 1.1,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5833,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.8333,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "06",
+    "char": "clerk",
+    "text": "冰塊呢？正常、少冰、微冰、去冰、溫的、熱的？",
+    "t": 15.505,
+    "audio": "audio/lines/06_clerk.mp3",
+    "dur": 4.3654,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "half"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.8333,
+      "closed"
+     ],
+     [
+      1.1667,
+      "open"
+     ],
+     [
+      1.3333,
+      "half"
+     ],
+     [
+      1.5,
+      "open"
+     ],
+     [
+      1.5833,
+      "half"
+     ],
+     [
+      1.6667,
+      "closed"
+     ],
+     [
+      1.75,
+      "half"
+     ],
+     [
+      1.8333,
+      "open"
+     ],
+     [
+      1.9167,
+      "half"
+     ],
+     [
+      2.0833,
+      "open"
+     ],
+     [
+      2.1667,
+      "half"
+     ],
+     [
+      2.3333,
+      "open"
+     ],
+     [
+      2.4167,
+      "half"
+     ],
+     [
+      2.5,
+      "open"
+     ],
+     [
+      2.5833,
+      "half"
+     ],
+     [
+      2.6667,
+      "closed"
+     ],
+     [
+      2.75,
+      "half"
+     ],
+     [
+      2.9167,
+      "open"
+     ],
+     [
+      3.0,
+      "half"
+     ],
+     [
+      3.0833,
+      "open"
+     ],
+     [
+      3.1667,
+      "half"
+     ],
+     [
+      3.3333,
+      "open"
+     ],
+     [
+      3.4167,
+      "half"
+     ],
+     [
+      3.5833,
+      "closed"
+     ],
+     [
+      3.75,
+      "open"
+     ],
+     [
+      3.9167,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/lines/06_clerk.mp3",
+      "dur": 4.3654,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.8333,
+        "closed"
+       ],
+       [
+        1.1667,
+        "open"
+       ],
+       [
+        1.3333,
+        "half"
+       ],
+       [
+        1.5,
+        "open"
+       ],
+       [
+        1.5833,
+        "half"
+       ],
+       [
+        1.6667,
+        "closed"
+       ],
+       [
+        1.75,
+        "half"
+       ],
+       [
+        1.8333,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.0833,
+        "open"
+       ],
+       [
+        2.1667,
+        "half"
+       ],
+       [
+        2.3333,
+        "open"
+       ],
+       [
+        2.4167,
+        "half"
+       ],
+       [
+        2.5,
+        "open"
+       ],
+       [
+        2.5833,
+        "half"
+       ],
+       [
+        2.6667,
+        "closed"
+       ],
+       [
+        2.75,
+        "half"
+       ],
+       [
+        2.9167,
+        "open"
+       ],
+       [
+        3.0,
+        "half"
+       ],
+       [
+        3.0833,
+        "open"
+       ],
+       [
+        3.1667,
+        "half"
+       ],
+       [
+        3.3333,
+        "open"
+       ],
+       [
+        3.4167,
+        "half"
+       ],
+       [
+        3.5833,
+        "closed"
+       ],
+       [
+        3.75,
+        "open"
+       ],
+       [
+        3.9167,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s1/06_clerk_b.mp3",
+      "dur": 4.5047,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.1667,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.5833,
+        "closed"
+       ],
+       [
+        0.9167,
+        "half"
+       ],
+       [
+        1.0,
+        "open"
+       ],
+       [
+        1.0833,
+        "half"
+       ],
+       [
+        1.25,
+        "closed"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        2.0,
+        "closed"
+       ],
+       [
+        2.1667,
+        "half"
+       ],
+       [
+        2.25,
+        "open"
+       ],
+       [
+        2.3333,
+        "closed"
+       ],
+       [
+        2.4167,
+        "half"
+       ],
+       [
+        2.5,
+        "closed"
+       ],
+       [
+        2.75,
+        "half"
+       ],
+       [
+        2.8333,
+        "open"
+       ],
+       [
+        2.9167,
+        "half"
+       ],
+       [
+        3.0,
+        "open"
+       ],
+       [
+        3.0833,
+        "closed"
+       ],
+       [
+        3.3333,
+        "half"
+       ],
+       [
+        3.4167,
+        "open"
+       ],
+       [
+        3.5833,
+        "half"
+       ],
+       [
+        3.6667,
+        "closed"
+       ],
+       [
+        3.9167,
+        "half"
+       ],
+       [
+        4.0,
+        "open"
+       ],
+       [
+        4.0833,
+        "half"
+       ],
+       [
+        4.1667,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.2,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "07",
+    "char": "student",
+    "text": "少冰。",
+    "t": 20.3597,
+    "audio": "audio/lines/07_student.mp3",
+    "dur": 1.1029,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/lines/07_student.mp3",
+      "dur": 1.1029,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "08",
+    "char": "clerk",
+    "text": "要加珍珠、椰果、布丁、仙草、芋圓嗎？",
+    "t": 21.8126,
+    "audio": "audio/lines/08_clerk.mp3",
+    "dur": 3.692,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "half"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.5833,
+      "half"
+     ],
+     [
+      0.6667,
+      "open"
+     ],
+     [
+      0.75,
+      "half"
+     ],
+     [
+      0.8333,
+      "open"
+     ],
+     [
+      0.9167,
+      "half"
+     ],
+     [
+      1.0,
+      "closed"
+     ],
+     [
+      1.25,
+      "open"
+     ],
+     [
+      1.4167,
+      "half"
+     ],
+     [
+      1.6667,
+      "closed"
+     ],
+     [
+      1.9167,
+      "open"
+     ],
+     [
+      2.0,
+      "half"
+     ],
+     [
+      2.0833,
+      "open"
+     ],
+     [
+      2.1667,
+      "half"
+     ],
+     [
+      2.25,
+      "closed"
+     ],
+     [
+      2.3333,
+      "half"
+     ],
+     [
+      2.4167,
+      "open"
+     ],
+     [
+      2.5,
+      "half"
+     ],
+     [
+      2.8333,
+      "closed"
+     ],
+     [
+      2.9167,
+      "half"
+     ],
+     [
+      3.0,
+      "open"
+     ],
+     [
+      3.1667,
+      "half"
+     ],
+     [
+      3.25,
+      "open"
+     ],
+     [
+      3.3333,
+      "half"
+     ],
+     [
+      3.4167,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/lines/08_clerk.mp3",
+      "dur": 3.692,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.5833,
+        "half"
+       ],
+       [
+        0.6667,
+        "open"
+       ],
+       [
+        0.75,
+        "half"
+       ],
+       [
+        0.8333,
+        "open"
+       ],
+       [
+        0.9167,
+        "half"
+       ],
+       [
+        1.0,
+        "closed"
+       ],
+       [
+        1.25,
+        "open"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.6667,
+        "closed"
+       ],
+       [
+        1.9167,
+        "open"
+       ],
+       [
+        2.0,
+        "half"
+       ],
+       [
+        2.0833,
+        "open"
+       ],
+       [
+        2.1667,
+        "half"
+       ],
+       [
+        2.25,
+        "closed"
+       ],
+       [
+        2.3333,
+        "half"
+       ],
+       [
+        2.4167,
+        "open"
+       ],
+       [
+        2.5,
+        "half"
+       ],
+       [
+        2.8333,
+        "closed"
+       ],
+       [
+        2.9167,
+        "half"
+       ],
+       [
+        3.0,
+        "open"
+       ],
+       [
+        3.1667,
+        "half"
+       ],
+       [
+        3.25,
+        "open"
+       ],
+       [
+        3.3333,
+        "half"
+       ],
+       [
+        3.4167,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s1/08_clerk_b.mp3",
+      "dur": 3.7616,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.1667,
+        "half"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.3333,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.8333,
+        "half"
+       ],
+       [
+        0.9167,
+        "closed"
+       ],
+       [
+        1.0833,
+        "open"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.25,
+        "closed"
+       ],
+       [
+        1.3333,
+        "half"
+       ],
+       [
+        1.4167,
+        "closed"
+       ],
+       [
+        1.6667,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.0,
+        "closed"
+       ],
+       [
+        2.3333,
+        "half"
+       ],
+       [
+        2.4167,
+        "open"
+       ],
+       [
+        2.5,
+        "half"
+       ],
+       [
+        2.75,
+        "closed"
+       ],
+       [
+        3.0,
+        "open"
+       ],
+       [
+        3.1667,
+        "half"
+       ],
+       [
+        3.25,
+        "open"
+       ],
+       [
+        3.4167,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.2,
+     "emotion": "happy"
+    }
+   },
+   {
+    "id": "09",
+    "char": "student",
+    "text": "……老闆，我可以先回家複習一下，明天再來考嗎？",
+    "t": 26.6242,
+    "audio": "audio/lines/09_student.mp3",
+    "dur": 4.9459,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "half"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "closed"
+     ],
+     [
+      1.3333,
+      "half"
+     ],
+     [
+      1.4167,
+      "open"
+     ],
+     [
+      1.5,
+      "closed"
+     ],
+     [
+      1.5833,
+      "half"
+     ],
+     [
+      1.6667,
+      "open"
+     ],
+     [
+      1.75,
+      "half"
+     ],
+     [
+      1.8333,
+      "open"
+     ],
+     [
+      1.9167,
+      "half"
+     ],
+     [
+      2.0,
+      "open"
+     ],
+     [
+      2.1667,
+      "half"
+     ],
+     [
+      2.4167,
+      "open"
+     ],
+     [
+      2.5,
+      "half"
+     ],
+     [
+      2.6667,
+      "open"
+     ],
+     [
+      2.75,
+      "half"
+     ],
+     [
+      2.9167,
+      "open"
+     ],
+     [
+      3.0,
+      "half"
+     ],
+     [
+      3.0833,
+      "closed"
+     ],
+     [
+      3.5,
+      "open"
+     ],
+     [
+      3.6667,
+      "half"
+     ],
+     [
+      3.75,
+      "open"
+     ],
+     [
+      3.8333,
+      "half"
+     ],
+     [
+      3.9167,
+      "open"
+     ],
+     [
+      4.0833,
+      "half"
+     ],
+     [
+      4.25,
+      "open"
+     ],
+     [
+      4.4167,
+      "half"
+     ],
+     [
+      4.5,
+      "open"
+     ],
+     [
+      4.5833,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/lines/09_student.mp3",
+      "dur": 4.9459,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "closed"
+       ],
+       [
+        1.3333,
+        "half"
+       ],
+       [
+        1.4167,
+        "open"
+       ],
+       [
+        1.5,
+        "closed"
+       ],
+       [
+        1.5833,
+        "half"
+       ],
+       [
+        1.6667,
+        "open"
+       ],
+       [
+        1.75,
+        "half"
+       ],
+       [
+        1.8333,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.0,
+        "open"
+       ],
+       [
+        2.1667,
+        "half"
+       ],
+       [
+        2.4167,
+        "open"
+       ],
+       [
+        2.5,
+        "half"
+       ],
+       [
+        2.6667,
+        "open"
+       ],
+       [
+        2.75,
+        "half"
+       ],
+       [
+        2.9167,
+        "open"
+       ],
+       [
+        3.0,
+        "half"
+       ],
+       [
+        3.0833,
+        "closed"
+       ],
+       [
+        3.5,
+        "open"
+       ],
+       [
+        3.6667,
+        "half"
+       ],
+       [
+        3.75,
+        "open"
+       ],
+       [
+        3.8333,
+        "half"
+       ],
+       [
+        3.9167,
+        "open"
+       ],
+       [
+        4.0833,
+        "half"
+       ],
+       [
+        4.25,
+        "open"
+       ],
+       [
+        4.4167,
+        "half"
+       ],
+       [
+        4.5,
+        "open"
+       ],
+       [
+        4.5833,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "sad"
+    }
+   }
+  ],
+  "clips": [
+   {
+    "char": "student",
+    "action": "walk",
+    "t0": 0.4,
+    "t1": 2.5,
+    "move": {
+     "from": [
+      -1000,
+      0
+     ]
+    }
+   },
+   {
+    "char": "student",
+    "action": "stop",
+    "t0": 2.5,
+    "t1": 2.75
+   },
+   {
+    "char": "clerk",
+    "action": "work",
+    "t0": 0,
+    "t1": 3.85
+   },
+   {
+    "char": "clerk",
+    "action": "turn",
+    "t0": 3.85,
+    "t1": 4.183333
+   },
+   {
+    "char": "clerk",
+    "face": "dumb",
+    "t0": 29.0742,
+    "t1": 33.37
+   },
+   {
+    "char": "cat",
+    "action": "walk",
+    "t0": 8.8,
+    "t1": 19.858823529411765,
+    "move": {
+     "from": [
+      -1880,
+      0
+     ]
+    },
+    "flip": true
+   },
+   {
+    "char": "cat",
+    "action": "sit",
+    "t0": 19.858823529411765,
+    "t1": 20.192156862745097
+   },
+   {
+    "char": "cat",
+    "action": "lick",
+    "t0": 20.192156862745097,
+    "t1": 33.37
+   }
+  ],
+  "blinks": [
+   {
+    "char": "clerk",
+    "t": 1.018,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 1.387,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 3.954,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 4.53,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 8.903,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 9.011,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 12.951,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 13.241,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 16.185,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 17.188,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 19.795,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 20.88,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 23.24,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 24.706,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 27.216,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 28.034,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 30.668,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 32.051,
+    "frames": 2
+   }
+  ],
+  "camera": [
+   {
+    "t0": 26.57,
+    "t1": 28.27,
+    "zoom": 1.12,
+    "cx": 1010,
+    "cy": 575
+   }
+  ]
+ },
+ "s2": {
+  "name": [
+   "飲料名字太羞恥篇",
+   "Too-embarrassing drink names"
+  ],
+  "duration": 30.626,
+  "dialogue": [
+   {
+    "id": "01",
+    "char": "student",
+    "text": "老闆，我要招牌那一杯。",
+    "t": 3.1,
+    "audio": "audio/scripts/s2/01_student.mp3",
+    "dur": 2.38,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.5833,
+      "half"
+     ],
+     [
+      0.6667,
+      "closed"
+     ],
+     [
+      0.9167,
+      "half"
+     ],
+     [
+      1.0,
+      "open"
+     ],
+     [
+      1.1667,
+      "half"
+     ],
+     [
+      1.25,
+      "open"
+     ],
+     [
+      1.4167,
+      "half"
+     ],
+     [
+      1.5,
+      "open"
+     ],
+     [
+      1.6667,
+      "half"
+     ],
+     [
+      1.75,
+      "open"
+     ],
+     [
+      1.9167,
+      "half"
+     ],
+     [
+      2.0833,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s2/01_student.mp3",
+      "dur": 2.38,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.5833,
+        "half"
+       ],
+       [
+        0.6667,
+        "closed"
+       ],
+       [
+        0.9167,
+        "half"
+       ],
+       [
+        1.0,
+        "open"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.25,
+        "open"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.5,
+        "open"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        1.75,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.0833,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "02",
+    "char": "clerk",
+    "text": "哪個招牌？",
+    "t": 5.83,
+    "audio": "audio/scripts/s2/02_clerk.mp3",
+    "dur": 1.1726,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.8333,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s2/02_clerk.mp3",
+      "dur": 1.1726,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.8333,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s2/02_clerk_b.mp3",
+      "dur": 1.2423,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5833,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.9167,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.05,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "03",
+    "char": "student",
+    "text": "就第一排那個。",
+    "t": 7.4223,
+    "audio": "audio/scripts/s2/03_student.mp3",
+    "dur": 1.7067,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "half"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5833,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.9167,
+      "open"
+     ],
+     [
+      1.1667,
+      "half"
+     ],
+     [
+      1.3333,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s2/03_student.mp3",
+      "dur": 1.7067,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5833,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.9167,
+        "open"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.3333,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 0.95,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "04",
+    "char": "clerk",
+    "text": "喔，霸氣芝士暴打檸檬波波奶茶嗎？",
+    "t": 9.479,
+    "audio": "audio/scripts/s2/04_clerk.mp3",
+    "dur": 3.2,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "half"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "closed"
+     ],
+     [
+      0.8333,
+      "open"
+     ],
+     [
+      0.9167,
+      "half"
+     ],
+     [
+      1.0,
+      "open"
+     ],
+     [
+      1.0833,
+      "half"
+     ],
+     [
+      1.1667,
+      "open"
+     ],
+     [
+      1.25,
+      "half"
+     ],
+     [
+      1.3333,
+      "open"
+     ],
+     [
+      1.4167,
+      "half"
+     ],
+     [
+      1.5,
+      "closed"
+     ],
+     [
+      1.5833,
+      "open"
+     ],
+     [
+      1.6667,
+      "half"
+     ],
+     [
+      2.0,
+      "open"
+     ],
+     [
+      2.0833,
+      "half"
+     ],
+     [
+      2.1667,
+      "open"
+     ],
+     [
+      2.4167,
+      "half"
+     ],
+     [
+      2.5833,
+      "closed"
+     ],
+     [
+      2.6667,
+      "half"
+     ],
+     [
+      2.9167,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s2/04_clerk.mp3",
+      "dur": 3.2,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "closed"
+       ],
+       [
+        0.8333,
+        "open"
+       ],
+       [
+        0.9167,
+        "half"
+       ],
+       [
+        1.0,
+        "open"
+       ],
+       [
+        1.0833,
+        "half"
+       ],
+       [
+        1.1667,
+        "open"
+       ],
+       [
+        1.25,
+        "half"
+       ],
+       [
+        1.3333,
+        "open"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.5,
+        "closed"
+       ],
+       [
+        1.5833,
+        "open"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        2.0,
+        "open"
+       ],
+       [
+        2.0833,
+        "half"
+       ],
+       [
+        2.1667,
+        "open"
+       ],
+       [
+        2.4167,
+        "half"
+       ],
+       [
+        2.5833,
+        "closed"
+       ],
+       [
+        2.6667,
+        "half"
+       ],
+       [
+        2.9167,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s2/04_clerk_b.mp3",
+      "dur": 3.0766,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.1667,
+        "half"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "closed"
+       ],
+       [
+        1.0,
+        "open"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.25,
+        "open"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.5833,
+        "open"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        1.75,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.0,
+        "open"
+       ],
+       [
+        2.1667,
+        "half"
+       ],
+       [
+        2.25,
+        "open"
+       ],
+       [
+        2.4167,
+        "closed"
+       ],
+       [
+        2.5,
+        "half"
+       ],
+       [
+        2.75,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.2,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "05",
+    "char": "student",
+    "text": "對對。",
+    "t": 13.029,
+    "audio": "audio/scripts/s2/05_student.mp3",
+    "dur": 1.1,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5833,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s2/05_student.mp3",
+      "dur": 1.1,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5833,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "06",
+    "char": "clerk",
+    "text": "還是超濃黑糖髒髒厚乳啵啵小確幸？",
+    "t": 14.479,
+    "audio": "audio/scripts/s2/06_clerk.mp3",
+    "dur": 3.2972,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5833,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "open"
+     ],
+     [
+      0.8333,
+      "half"
+     ],
+     [
+      0.9167,
+      "open"
+     ],
+     [
+      1.0,
+      "closed"
+     ],
+     [
+      1.0833,
+      "half"
+     ],
+     [
+      1.1667,
+      "open"
+     ],
+     [
+      1.25,
+      "half"
+     ],
+     [
+      1.3333,
+      "closed"
+     ],
+     [
+      1.4167,
+      "open"
+     ],
+     [
+      1.6667,
+      "half"
+     ],
+     [
+      1.8333,
+      "open"
+     ],
+     [
+      1.9167,
+      "half"
+     ],
+     [
+      2.0833,
+      "closed"
+     ],
+     [
+      2.1667,
+      "half"
+     ],
+     [
+      2.25,
+      "open"
+     ],
+     [
+      2.3333,
+      "half"
+     ],
+     [
+      2.4167,
+      "open"
+     ],
+     [
+      2.5,
+      "half"
+     ],
+     [
+      2.6667,
+      "closed"
+     ],
+     [
+      2.75,
+      "open"
+     ],
+     [
+      2.8333,
+      "half"
+     ],
+     [
+      3.0,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s2/06_clerk.mp3",
+      "dur": 3.2972,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5833,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.8333,
+        "half"
+       ],
+       [
+        0.9167,
+        "open"
+       ],
+       [
+        1.0,
+        "closed"
+       ],
+       [
+        1.0833,
+        "half"
+       ],
+       [
+        1.1667,
+        "open"
+       ],
+       [
+        1.25,
+        "half"
+       ],
+       [
+        1.3333,
+        "closed"
+       ],
+       [
+        1.4167,
+        "open"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        1.8333,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.0833,
+        "closed"
+       ],
+       [
+        2.1667,
+        "half"
+       ],
+       [
+        2.25,
+        "open"
+       ],
+       [
+        2.3333,
+        "half"
+       ],
+       [
+        2.4167,
+        "open"
+       ],
+       [
+        2.5,
+        "half"
+       ],
+       [
+        2.6667,
+        "closed"
+       ],
+       [
+        2.75,
+        "open"
+       ],
+       [
+        2.8333,
+        "half"
+       ],
+       [
+        3.0,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s2/06_clerk_b.mp3",
+      "dur": 2.6006,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.8333,
+        "half"
+       ],
+       [
+        0.9167,
+        "open"
+       ],
+       [
+        1.0,
+        "half"
+       ],
+       [
+        1.0833,
+        "open"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.3333,
+        "open"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.5,
+        "open"
+       ],
+       [
+        1.5833,
+        "half"
+       ],
+       [
+        2.3333,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.2,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "07",
+    "char": "student",
+    "text": "第一個！",
+    "t": 18.1262,
+    "audio": "audio/scripts/s2/07_student.mp3",
+    "dur": 1.0217,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s2/07_student.mp3",
+      "dur": 1.0217,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "08",
+    "char": "clerk",
+    "text": "店裡規定，點餐要自己大聲唸出全名喔。",
+    "t": 19.4979,
+    "audio": "audio/scripts/s2/08_clerk.mp3",
+    "dur": 3.4,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5833,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "open"
+     ],
+     [
+      0.8333,
+      "closed"
+     ],
+     [
+      1.1667,
+      "open"
+     ],
+     [
+      1.3333,
+      "half"
+     ],
+     [
+      1.4167,
+      "open"
+     ],
+     [
+      1.5833,
+      "half"
+     ],
+     [
+      1.9167,
+      "open"
+     ],
+     [
+      2.0833,
+      "half"
+     ],
+     [
+      2.25,
+      "open"
+     ],
+     [
+      2.3333,
+      "half"
+     ],
+     [
+      2.5833,
+      "open"
+     ],
+     [
+      2.6667,
+      "half"
+     ],
+     [
+      2.8333,
+      "open"
+     ],
+     [
+      2.9167,
+      "half"
+     ],
+     [
+      3.0,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s2/08_clerk.mp3",
+      "dur": 3.4,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5833,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.8333,
+        "closed"
+       ],
+       [
+        1.1667,
+        "open"
+       ],
+       [
+        1.3333,
+        "half"
+       ],
+       [
+        1.4167,
+        "open"
+       ],
+       [
+        1.5833,
+        "half"
+       ],
+       [
+        1.9167,
+        "open"
+       ],
+       [
+        2.0833,
+        "half"
+       ],
+       [
+        2.25,
+        "open"
+       ],
+       [
+        2.3333,
+        "half"
+       ],
+       [
+        2.5833,
+        "open"
+       ],
+       [
+        2.6667,
+        "half"
+       ],
+       [
+        2.8333,
+        "open"
+       ],
+       [
+        2.9167,
+        "half"
+       ],
+       [
+        3.0,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s2/08_clerk_b.mp3",
+      "dur": 3.4598,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5833,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.8333,
+        "open"
+       ],
+       [
+        0.9167,
+        "closed"
+       ],
+       [
+        1.25,
+        "open"
+       ],
+       [
+        1.4167,
+        "closed"
+       ],
+       [
+        1.5,
+        "open"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        1.75,
+        "open"
+       ],
+       [
+        1.8333,
+        "half"
+       ],
+       [
+        2.25,
+        "open"
+       ],
+       [
+        2.4167,
+        "half"
+       ],
+       [
+        2.75,
+        "open"
+       ],
+       [
+        2.9167,
+        "half"
+       ],
+       [
+        3.0833,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.15,
+     "emotion": "happy"
+    }
+   },
+   {
+    "id": "09",
+    "char": "student",
+    "text": "……老闆，我突然沒那麼渴了，我們有緣再見。",
+    "t": 24.0077,
+    "audio": "audio/scripts/s2/09_student.mp3",
+    "dur": 4.8181,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "half"
+     ],
+     [
+      0.8333,
+      "closed"
+     ],
+     [
+      1.25,
+      "half"
+     ],
+     [
+      1.4167,
+      "closed"
+     ],
+     [
+      1.5,
+      "open"
+     ],
+     [
+      1.6667,
+      "half"
+     ],
+     [
+      1.75,
+      "open"
+     ],
+     [
+      1.9167,
+      "half"
+     ],
+     [
+      2.1667,
+      "closed"
+     ],
+     [
+      2.25,
+      "half"
+     ],
+     [
+      2.5833,
+      "closed"
+     ],
+     [
+      3.4167,
+      "open"
+     ],
+     [
+      3.6667,
+      "half"
+     ],
+     [
+      3.9167,
+      "open"
+     ],
+     [
+      4.0,
+      "half"
+     ],
+     [
+      4.3333,
+      "open"
+     ],
+     [
+      4.4167,
+      "half"
+     ],
+     [
+      4.5,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s2/09_student.mp3",
+      "dur": 4.8181,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.8333,
+        "closed"
+       ],
+       [
+        1.25,
+        "half"
+       ],
+       [
+        1.4167,
+        "closed"
+       ],
+       [
+        1.5,
+        "open"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        1.75,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.1667,
+        "closed"
+       ],
+       [
+        2.25,
+        "half"
+       ],
+       [
+        2.5833,
+        "closed"
+       ],
+       [
+        3.4167,
+        "open"
+       ],
+       [
+        3.6667,
+        "half"
+       ],
+       [
+        3.9167,
+        "open"
+       ],
+       [
+        4.0,
+        "half"
+       ],
+       [
+        4.3333,
+        "open"
+       ],
+       [
+        4.4167,
+        "half"
+       ],
+       [
+        4.5,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "sad"
+    }
+   }
+  ],
+  "clips": [
+   {
+    "char": "student",
+    "action": "walk",
+    "t0": 0.4,
+    "t1": 2.5,
+    "move": {
+     "from": [
+      -1000,
+      0
+     ]
+    }
+   },
+   {
+    "char": "student",
+    "action": "stop",
+    "t0": 2.5,
+    "t1": 2.75
+   },
+   {
+    "char": "clerk",
+    "action": "work",
+    "t0": 0,
+    "t1": 3.85
+   },
+   {
+    "char": "clerk",
+    "action": "turn",
+    "t0": 3.85,
+    "t1": 4.183333
+   },
+   {
+    "char": "clerk",
+    "face": "dumb",
+    "t0": 25.2077,
+    "t1": 30.626
+   },
+   {
+    "char": "cat",
+    "action": "walk",
+    "t0": 8.8,
+    "t1": 19.858823529411765,
+    "move": {
+     "from": [
+      -1880,
+      0
+     ]
+    },
+    "flip": true
+   },
+   {
+    "char": "cat",
+    "action": "sit",
+    "t0": 19.858823529411765,
+    "t1": 20.192156862745097
+   },
+   {
+    "char": "cat",
+    "action": "lick",
+    "t0": 20.192156862745097,
+    "t1": 30.626
+   }
+  ],
+  "blinks": [
+   {
+    "char": "clerk",
+    "t": 1.018,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 2.095,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 3.954,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 5.462,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 8.605,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 8.903,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 13.086,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 13.241,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 17.026,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 17.188,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 20.26,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 20.88,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 23.87,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 24.706,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 27.315,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 28.034,
+    "frames": 2
+   }
+  ],
+  "camera": [
+   {
+    "t0": 23.83,
+    "t1": 25.53,
+    "zoom": 1.12,
+    "cx": 1010,
+    "cy": 575
+   }
+  ]
+ },
+ "s3": {
+  "name": [
+   "什麼都賣完了篇",
+   "Everything is sold out"
+  ],
+  "duration": 31.212,
+  "dialogue": [
+   {
+    "id": "01",
+    "char": "student",
+    "text": "老闆，我要一杯珍珠奶茶。",
+    "t": 3.1,
+    "audio": "audio/scripts/s3/01_student.mp3",
+    "dur": 2.6819,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "half"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.6667,
+      "closed"
+     ],
+     [
+      1.0,
+      "open"
+     ],
+     [
+      1.1667,
+      "half"
+     ],
+     [
+      1.3333,
+      "open"
+     ],
+     [
+      1.4167,
+      "half"
+     ],
+     [
+      1.5833,
+      "open"
+     ],
+     [
+      1.6667,
+      "half"
+     ],
+     [
+      1.8333,
+      "open"
+     ],
+     [
+      1.9167,
+      "half"
+     ],
+     [
+      2.0,
+      "open"
+     ],
+     [
+      2.0833,
+      "half"
+     ],
+     [
+      2.4167,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s3/01_student.mp3",
+      "dur": 2.6819,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "closed"
+       ],
+       [
+        1.0,
+        "open"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.3333,
+        "open"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.5833,
+        "open"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        1.8333,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.0,
+        "open"
+       ],
+       [
+        2.0833,
+        "half"
+       ],
+       [
+        2.4167,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "02",
+    "char": "clerk",
+    "text": "珍珠賣完了。",
+    "t": 6.1319,
+    "audio": "audio/scripts/s3/02_clerk.mp3",
+    "dur": 1.579,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.3333,
+      "half"
+     ],
+     [
+      0.4167,
+      "open"
+     ],
+     [
+      0.5,
+      "half"
+     ],
+     [
+      0.5833,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "open"
+     ],
+     [
+      0.9167,
+      "half"
+     ],
+     [
+      1.1667,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s3/02_clerk.mp3",
+      "dur": 1.579,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.3333,
+        "half"
+       ],
+       [
+        0.4167,
+        "open"
+       ],
+       [
+        0.5,
+        "half"
+       ],
+       [
+        0.5833,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.9167,
+        "half"
+       ],
+       [
+        1.1667,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s3/02_clerk_b.mp3",
+      "dur": 1.6138,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.8333,
+        "half"
+       ],
+       [
+        1.0,
+        "open"
+       ],
+       [
+        1.0833,
+        "half"
+       ],
+       [
+        1.1667,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.05,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "03",
+    "char": "student",
+    "text": "啊？那換波霸？",
+    "t": 8.0957,
+    "audio": "audio/scripts/s3/03_student.mp3",
+    "dur": 2.055,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "half"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "closed"
+     ],
+     [
+      1.0,
+      "half"
+     ],
+     [
+      1.1667,
+      "open"
+     ],
+     [
+      1.25,
+      "half"
+     ],
+     [
+      1.3333,
+      "open"
+     ],
+     [
+      1.4167,
+      "half"
+     ],
+     [
+      1.5,
+      "open"
+     ],
+     [
+      1.6667,
+      "half"
+     ],
+     [
+      1.75,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s3/03_student.mp3",
+      "dur": 2.055,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "closed"
+       ],
+       [
+        1.0,
+        "half"
+       ],
+       [
+        1.1667,
+        "open"
+       ],
+       [
+        1.25,
+        "half"
+       ],
+       [
+        1.3333,
+        "open"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.5,
+        "open"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        1.75,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 0.95,
+     "emotion": "surprised"
+    }
+   },
+   {
+    "id": "04",
+    "char": "clerk",
+    "text": "波霸、椰果、布丁、仙草全都賣完了。",
+    "t": 10.5007,
+    "audio": "audio/scripts/s3/04_clerk.mp3",
+    "dur": 3.1927,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "closed"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "open"
+     ],
+     [
+      0.8333,
+      "half"
+     ],
+     [
+      0.9167,
+      "open"
+     ],
+     [
+      1.0,
+      "half"
+     ],
+     [
+      1.0833,
+      "closed"
+     ],
+     [
+      1.25,
+      "open"
+     ],
+     [
+      1.4167,
+      "half"
+     ],
+     [
+      1.5,
+      "open"
+     ],
+     [
+      1.5833,
+      "closed"
+     ],
+     [
+      1.6667,
+      "half"
+     ],
+     [
+      1.75,
+      "open"
+     ],
+     [
+      1.9167,
+      "half"
+     ],
+     [
+      2.0833,
+      "closed"
+     ],
+     [
+      2.1667,
+      "half"
+     ],
+     [
+      2.3333,
+      "open"
+     ],
+     [
+      2.4167,
+      "half"
+     ],
+     [
+      2.5,
+      "open"
+     ],
+     [
+      2.5833,
+      "half"
+     ],
+     [
+      2.8333,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s3/04_clerk.mp3",
+      "dur": 3.1927,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "closed"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.8333,
+        "half"
+       ],
+       [
+        0.9167,
+        "open"
+       ],
+       [
+        1.0,
+        "half"
+       ],
+       [
+        1.0833,
+        "closed"
+       ],
+       [
+        1.25,
+        "open"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.5,
+        "open"
+       ],
+       [
+        1.5833,
+        "closed"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        1.75,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.0833,
+        "closed"
+       ],
+       [
+        2.1667,
+        "half"
+       ],
+       [
+        2.3333,
+        "open"
+       ],
+       [
+        2.4167,
+        "half"
+       ],
+       [
+        2.5,
+        "open"
+       ],
+       [
+        2.5833,
+        "half"
+       ],
+       [
+        2.8333,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s3/04_clerk_b.mp3",
+      "dur": 3.2392,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.1667,
+        "half"
+       ],
+       [
+        0.5,
+        "closed"
+       ],
+       [
+        0.6667,
+        "open"
+       ],
+       [
+        0.8333,
+        "half"
+       ],
+       [
+        0.9167,
+        "closed"
+       ],
+       [
+        1.25,
+        "open"
+       ],
+       [
+        1.3333,
+        "half"
+       ],
+       [
+        1.5,
+        "closed"
+       ],
+       [
+        1.75,
+        "half"
+       ],
+       [
+        1.8333,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.0,
+        "closed"
+       ],
+       [
+        2.3333,
+        "open"
+       ],
+       [
+        2.4167,
+        "half"
+       ],
+       [
+        2.5,
+        "open"
+       ],
+       [
+        2.6667,
+        "half"
+       ],
+       [
+        2.9167,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.2,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "05",
+    "char": "student",
+    "text": "那純奶茶。",
+    "t": 14.0899,
+    "audio": "audio/scripts/s3/05_student.mp3",
+    "dur": 1.4396,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "half"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.9167,
+      "open"
+     ],
+     [
+      1.0833,
+      "half"
+     ],
+     [
+      1.1667,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s3/05_student.mp3",
+      "dur": 1.4396,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.9167,
+        "open"
+       ],
+       [
+        1.0833,
+        "half"
+       ],
+       [
+        1.1667,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "06",
+    "char": "clerk",
+    "text": "鮮奶剛用完，紅茶還在煮，冰塊機壞了。",
+    "t": 15.8795,
+    "audio": "audio/scripts/s3/06_clerk.mp3",
+    "dur": 3.4482,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.3333,
+      "half"
+     ],
+     [
+      0.4167,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "open"
+     ],
+     [
+      0.9167,
+      "half"
+     ],
+     [
+      1.25,
+      "closed"
+     ],
+     [
+      1.4167,
+      "open"
+     ],
+     [
+      1.5833,
+      "half"
+     ],
+     [
+      1.6667,
+      "open"
+     ],
+     [
+      1.75,
+      "half"
+     ],
+     [
+      1.8333,
+      "open"
+     ],
+     [
+      1.9167,
+      "half"
+     ],
+     [
+      2.3333,
+      "closed"
+     ],
+     [
+      2.4167,
+      "half"
+     ],
+     [
+      2.5833,
+      "open"
+     ],
+     [
+      2.6667,
+      "half"
+     ],
+     [
+      2.75,
+      "open"
+     ],
+     [
+      2.8333,
+      "half"
+     ],
+     [
+      3.0,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s3/06_clerk.mp3",
+      "dur": 3.4482,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.3333,
+        "half"
+       ],
+       [
+        0.4167,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.9167,
+        "half"
+       ],
+       [
+        1.25,
+        "closed"
+       ],
+       [
+        1.4167,
+        "open"
+       ],
+       [
+        1.5833,
+        "half"
+       ],
+       [
+        1.6667,
+        "open"
+       ],
+       [
+        1.75,
+        "half"
+       ],
+       [
+        1.8333,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.3333,
+        "closed"
+       ],
+       [
+        2.4167,
+        "half"
+       ],
+       [
+        2.5833,
+        "open"
+       ],
+       [
+        2.6667,
+        "half"
+       ],
+       [
+        2.75,
+        "open"
+       ],
+       [
+        2.8333,
+        "half"
+       ],
+       [
+        3.0,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s3/06_clerk_b.mp3",
+      "dur": 3.1695,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5833,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.8333,
+        "half"
+       ],
+       [
+        1.0,
+        "closed"
+       ],
+       [
+        1.25,
+        "half"
+       ],
+       [
+        1.3333,
+        "open"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.75,
+        "closed"
+       ],
+       [
+        2.25,
+        "open"
+       ],
+       [
+        2.3333,
+        "half"
+       ],
+       [
+        2.8333,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.2,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "07",
+    "char": "student",
+    "text": "……還有啥？",
+    "t": 19.6777,
+    "audio": "audio/scripts/s3/07_student.mp3",
+    "dur": 1.2074,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.3333,
+      "half"
+     ],
+     [
+      0.4167,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "open"
+     ],
+     [
+      0.9167,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s3/07_student.mp3",
+      "dur": 1.2074,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.3333,
+        "half"
+       ],
+       [
+        0.4167,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.9167,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 0.95,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "08",
+    "char": "clerk",
+    "text": "剩吸管、杯子、封口膜，還有我的微笑。",
+    "t": 21.2351,
+    "audio": "audio/scripts/s3/08_clerk.mp3",
+    "dur": 3.5178,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.3333,
+      "half"
+     ],
+     [
+      1.0,
+      "closed"
+     ],
+     [
+      1.1667,
+      "open"
+     ],
+     [
+      1.25,
+      "half"
+     ],
+     [
+      1.3333,
+      "closed"
+     ],
+     [
+      1.4167,
+      "half"
+     ],
+     [
+      1.5,
+      "closed"
+     ],
+     [
+      1.75,
+      "open"
+     ],
+     [
+      1.8333,
+      "half"
+     ],
+     [
+      1.9167,
+      "open"
+     ],
+     [
+      2.0,
+      "half"
+     ],
+     [
+      2.1667,
+      "open"
+     ],
+     [
+      2.25,
+      "closed"
+     ],
+     [
+      2.4167,
+      "half"
+     ],
+     [
+      2.5,
+      "open"
+     ],
+     [
+      2.6667,
+      "half"
+     ],
+     [
+      2.75,
+      "open"
+     ],
+     [
+      2.9167,
+      "half"
+     ],
+     [
+      3.0,
+      "open"
+     ],
+     [
+      3.0833,
+      "half"
+     ],
+     [
+      3.1667,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s3/08_clerk.mp3",
+      "dur": 3.5178,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.3333,
+        "half"
+       ],
+       [
+        1.0,
+        "closed"
+       ],
+       [
+        1.1667,
+        "open"
+       ],
+       [
+        1.25,
+        "half"
+       ],
+       [
+        1.3333,
+        "closed"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.5,
+        "closed"
+       ],
+       [
+        1.75,
+        "open"
+       ],
+       [
+        1.8333,
+        "half"
+       ],
+       [
+        1.9167,
+        "open"
+       ],
+       [
+        2.0,
+        "half"
+       ],
+       [
+        2.1667,
+        "open"
+       ],
+       [
+        2.25,
+        "closed"
+       ],
+       [
+        2.4167,
+        "half"
+       ],
+       [
+        2.5,
+        "open"
+       ],
+       [
+        2.6667,
+        "half"
+       ],
+       [
+        2.75,
+        "open"
+       ],
+       [
+        2.9167,
+        "half"
+       ],
+       [
+        3.0,
+        "open"
+       ],
+       [
+        3.0833,
+        "half"
+       ],
+       [
+        3.1667,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s3/08_clerk_b.mp3",
+      "dur": 3.7268,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5833,
+        "closed"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.8333,
+        "closed"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.25,
+        "open"
+       ],
+       [
+        1.3333,
+        "half"
+       ],
+       [
+        1.4167,
+        "closed"
+       ],
+       [
+        1.5,
+        "half"
+       ],
+       [
+        1.5833,
+        "closed"
+       ],
+       [
+        1.9167,
+        "open"
+       ],
+       [
+        2.0,
+        "half"
+       ],
+       [
+        2.0833,
+        "open"
+       ],
+       [
+        2.1667,
+        "half"
+       ],
+       [
+        2.4167,
+        "closed"
+       ],
+       [
+        2.6667,
+        "half"
+       ],
+       [
+        2.75,
+        "open"
+       ],
+       [
+        2.9167,
+        "half"
+       ],
+       [
+        3.0,
+        "open"
+       ],
+       [
+        3.1667,
+        "half"
+       ],
+       [
+        3.4167,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.15,
+     "emotion": "happy"
+    }
+   },
+   {
+    "id": "09",
+    "char": "student",
+    "text": "……那你開店幹嘛？在這裡吹風看夕陽嗎？",
+    "t": 26.0119,
+    "audio": "audio/scripts/s3/09_student.mp3",
+    "dur": 3.4,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.75,
+      "open"
+     ],
+     [
+      0.8333,
+      "half"
+     ],
+     [
+      1.0,
+      "open"
+     ],
+     [
+      1.1667,
+      "half"
+     ],
+     [
+      1.25,
+      "open"
+     ],
+     [
+      1.3333,
+      "half"
+     ],
+     [
+      1.4167,
+      "closed"
+     ],
+     [
+      1.6667,
+      "half"
+     ],
+     [
+      1.8333,
+      "open"
+     ],
+     [
+      1.9167,
+      "half"
+     ],
+     [
+      2.0833,
+      "open"
+     ],
+     [
+      2.1667,
+      "half"
+     ],
+     [
+      2.3333,
+      "closed"
+     ],
+     [
+      2.4167,
+      "half"
+     ],
+     [
+      2.6667,
+      "open"
+     ],
+     [
+      2.9167,
+      "half"
+     ],
+     [
+      3.0833,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s3/09_student.mp3",
+      "dur": 3.4,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.8333,
+        "half"
+       ],
+       [
+        1.0,
+        "open"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.25,
+        "open"
+       ],
+       [
+        1.3333,
+        "half"
+       ],
+       [
+        1.4167,
+        "closed"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        1.8333,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.0833,
+        "open"
+       ],
+       [
+        2.1667,
+        "half"
+       ],
+       [
+        2.3333,
+        "closed"
+       ],
+       [
+        2.4167,
+        "half"
+       ],
+       [
+        2.6667,
+        "open"
+       ],
+       [
+        2.9167,
+        "half"
+       ],
+       [
+        3.0833,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "angry"
+    }
+   }
+  ],
+  "clips": [
+   {
+    "char": "student",
+    "action": "walk",
+    "t0": 0.4,
+    "t1": 2.5,
+    "move": {
+     "from": [
+      -1000,
+      0
+     ]
+    }
+   },
+   {
+    "char": "student",
+    "action": "stop",
+    "t0": 2.5,
+    "t1": 2.75
+   },
+   {
+    "char": "clerk",
+    "action": "work",
+    "t0": 0,
+    "t1": 3.85
+   },
+   {
+    "char": "clerk",
+    "action": "turn",
+    "t0": 3.85,
+    "t1": 4.183333
+   },
+   {
+    "char": "clerk",
+    "face": "dumb",
+    "t0": 27.3119,
+    "t1": 31.212
+   },
+   {
+    "char": "cat",
+    "action": "walk",
+    "t0": 8.8,
+    "t1": 19.858823529411765,
+    "move": {
+     "from": [
+      -1880,
+      0
+     ]
+    },
+    "flip": true
+   },
+   {
+    "char": "cat",
+    "action": "sit",
+    "t0": 19.858823529411765,
+    "t1": 20.192156862745097
+   },
+   {
+    "char": "cat",
+    "action": "lick",
+    "t0": 20.192156862745097,
+    "t1": 31.212
+   }
+  ],
+  "blinks": [
+   {
+    "char": "clerk",
+    "t": 1.018,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 2.095,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 3.954,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 5.462,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 8.605,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 8.903,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 13.086,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 13.241,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 17.026,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 17.188,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 20.26,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 20.88,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 23.87,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 24.706,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 27.315,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 28.034,
+    "frames": 2
+   }
+  ],
+  "camera": [
+   {
+    "t0": 24.41,
+    "t1": 26.11,
+    "zoom": 1.12,
+    "cx": 1010,
+    "cy": 575
+   }
+  ]
+ },
+ "s4": {
+  "name": [
+   "結帳連環套路篇",
+   "The checkout gauntlet"
+  ],
+  "duration": 32.539,
+  "dialogue": [
+   {
+    "id": "01",
+    "char": "student",
+    "text": "老闆，我要一杯珍珠奶茶。",
+    "t": 3.1,
+    "audio": "audio/scripts/s4/01_student.mp3",
+    "dur": 2.8,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "closed"
+     ],
+     [
+      1.0833,
+      "open"
+     ],
+     [
+      1.1667,
+      "half"
+     ],
+     [
+      1.3333,
+      "open"
+     ],
+     [
+      1.4167,
+      "half"
+     ],
+     [
+      1.5,
+      "open"
+     ],
+     [
+      1.6667,
+      "closed"
+     ],
+     [
+      1.75,
+      "open"
+     ],
+     [
+      1.9167,
+      "half"
+     ],
+     [
+      2.0,
+      "open"
+     ],
+     [
+      2.0833,
+      "half"
+     ],
+     [
+      2.1667,
+      "closed"
+     ],
+     [
+      2.25,
+      "half"
+     ],
+     [
+      2.5,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s4/01_student.mp3",
+      "dur": 2.8,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "closed"
+       ],
+       [
+        1.0833,
+        "open"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.3333,
+        "open"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.5,
+        "open"
+       ],
+       [
+        1.6667,
+        "closed"
+       ],
+       [
+        1.75,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.0,
+        "open"
+       ],
+       [
+        2.0833,
+        "half"
+       ],
+       [
+        2.1667,
+        "closed"
+       ],
+       [
+        2.25,
+        "half"
+       ],
+       [
+        2.5,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "02",
+    "char": "clerk",
+    "text": "半糖少冰？",
+    "t": 6.25,
+    "audio": "audio/scripts/s4/02_clerk.mp3",
+    "dur": 1.3351,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.5833,
+      "half"
+     ],
+     [
+      0.6667,
+      "open"
+     ],
+     [
+      0.75,
+      "half"
+     ],
+     [
+      0.8333,
+      "open"
+     ],
+     [
+      0.9167,
+      "half"
+     ],
+     [
+      1.0,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s4/02_clerk.mp3",
+      "dur": 1.3351,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.5833,
+        "half"
+       ],
+       [
+        0.6667,
+        "open"
+       ],
+       [
+        0.75,
+        "half"
+       ],
+       [
+        0.8333,
+        "open"
+       ],
+       [
+        0.9167,
+        "half"
+       ],
+       [
+        1.0,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s4/02_clerk_b.mp3",
+      "dur": 1.3119,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.1667,
+        "half"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.3333,
+        "half"
+       ],
+       [
+        0.4167,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "closed"
+       ],
+       [
+        0.8333,
+        "open"
+       ],
+       [
+        0.9167,
+        "half"
+       ],
+       [
+        1.0,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.05,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "03",
+    "char": "student",
+    "text": "哇，老闆懂我！",
+    "t": 7.9351,
+    "audio": "audio/scripts/s4/03_student.mp3",
+    "dur": 2.0898,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "half"
+     ],
+     [
+      0.5,
+      "closed"
+     ],
+     [
+      1.0,
+      "half"
+     ],
+     [
+      1.0833,
+      "open"
+     ],
+     [
+      1.1667,
+      "half"
+     ],
+     [
+      1.25,
+      "open"
+     ],
+     [
+      1.4167,
+      "half"
+     ],
+     [
+      1.5,
+      "open"
+     ],
+     [
+      1.6667,
+      "half"
+     ],
+     [
+      1.75,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s4/03_student.mp3",
+      "dur": 2.0898,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.5,
+        "closed"
+       ],
+       [
+        1.0,
+        "half"
+       ],
+       [
+        1.0833,
+        "open"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.25,
+        "open"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.5,
+        "open"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        1.75,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "surprised"
+    }
+   },
+   {
+    "id": "04",
+    "char": "clerk",
+    "text": "有會員嗎？要辦卡嗎？今天點數雙倍送喔。",
+    "t": 10.3749,
+    "audio": "audio/scripts/s4/04_clerk.mp3",
+    "dur": 3.3669,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "open"
+     ],
+     [
+      0.3333,
+      "half"
+     ],
+     [
+      0.4167,
+      "open"
+     ],
+     [
+      0.5833,
+      "half"
+     ],
+     [
+      0.6667,
+      "open"
+     ],
+     [
+      0.75,
+      "half"
+     ],
+     [
+      0.8333,
+      "closed"
+     ],
+     [
+      1.0,
+      "open"
+     ],
+     [
+      1.1667,
+      "half"
+     ],
+     [
+      1.5833,
+      "closed"
+     ],
+     [
+      2.0,
+      "open"
+     ],
+     [
+      2.1667,
+      "half"
+     ],
+     [
+      2.25,
+      "open"
+     ],
+     [
+      2.3333,
+      "half"
+     ],
+     [
+      2.5833,
+      "open"
+     ],
+     [
+      2.6667,
+      "half"
+     ],
+     [
+      2.8333,
+      "open"
+     ],
+     [
+      2.9167,
+      "half"
+     ],
+     [
+      3.0833,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s4/04_clerk.mp3",
+      "dur": 3.3669,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.3333,
+        "half"
+       ],
+       [
+        0.4167,
+        "open"
+       ],
+       [
+        0.5833,
+        "half"
+       ],
+       [
+        0.6667,
+        "open"
+       ],
+       [
+        0.75,
+        "half"
+       ],
+       [
+        0.8333,
+        "closed"
+       ],
+       [
+        1.0,
+        "open"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.5833,
+        "closed"
+       ],
+       [
+        2.0,
+        "open"
+       ],
+       [
+        2.1667,
+        "half"
+       ],
+       [
+        2.25,
+        "open"
+       ],
+       [
+        2.3333,
+        "half"
+       ],
+       [
+        2.5833,
+        "open"
+       ],
+       [
+        2.6667,
+        "half"
+       ],
+       [
+        2.8333,
+        "open"
+       ],
+       [
+        2.9167,
+        "half"
+       ],
+       [
+        3.0833,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s4/04_clerk_b.mp3",
+      "dur": 2.8096,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.1667,
+        "half"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.5833,
+        "closed"
+       ],
+       [
+        0.8333,
+        "half"
+       ],
+       [
+        0.9167,
+        "open"
+       ],
+       [
+        1.0833,
+        "half"
+       ],
+       [
+        1.1667,
+        "open"
+       ],
+       [
+        1.25,
+        "half"
+       ],
+       [
+        1.3333,
+        "closed"
+       ],
+       [
+        1.6667,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.1667,
+        "open"
+       ],
+       [
+        2.3333,
+        "half"
+       ],
+       [
+        2.4167,
+        "open"
+       ],
+       [
+        2.5,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.2,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "05",
+    "char": "student",
+    "text": "不用了。",
+    "t": 14.0918,
+    "audio": "audio/scripts/s4/05_student.mp3",
+    "dur": 1.1029,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s4/05_student.mp3",
+      "dur": 1.1029,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "06",
+    "char": "clerk",
+    "text": "發票存載具、捐贈、統編？要買購物袋嗎？",
+    "t": 15.5447,
+    "audio": "audio/scripts/s4/06_clerk.mp3",
+    "dur": 3.8313,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      1.0,
+      "open"
+     ],
+     [
+      1.0833,
+      "half"
+     ],
+     [
+      1.1667,
+      "closed"
+     ],
+     [
+      1.3333,
+      "half"
+     ],
+     [
+      1.4167,
+      "open"
+     ],
+     [
+      1.5,
+      "half"
+     ],
+     [
+      1.5833,
+      "open"
+     ],
+     [
+      1.6667,
+      "half"
+     ],
+     [
+      1.75,
+      "closed"
+     ],
+     [
+      2.0,
+      "half"
+     ],
+     [
+      2.1667,
+      "open"
+     ],
+     [
+      2.3333,
+      "half"
+     ],
+     [
+      2.4167,
+      "closed"
+     ],
+     [
+      2.75,
+      "open"
+     ],
+     [
+      2.9167,
+      "half"
+     ],
+     [
+      3.0,
+      "open"
+     ],
+     [
+      3.1667,
+      "half"
+     ],
+     [
+      3.25,
+      "open"
+     ],
+     [
+      3.3333,
+      "half"
+     ],
+     [
+      3.4167,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s4/06_clerk.mp3",
+      "dur": 3.8313,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        1.0,
+        "open"
+       ],
+       [
+        1.0833,
+        "half"
+       ],
+       [
+        1.1667,
+        "closed"
+       ],
+       [
+        1.3333,
+        "half"
+       ],
+       [
+        1.4167,
+        "open"
+       ],
+       [
+        1.5,
+        "half"
+       ],
+       [
+        1.5833,
+        "open"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        1.75,
+        "closed"
+       ],
+       [
+        2.0,
+        "half"
+       ],
+       [
+        2.1667,
+        "open"
+       ],
+       [
+        2.3333,
+        "half"
+       ],
+       [
+        2.4167,
+        "closed"
+       ],
+       [
+        2.75,
+        "open"
+       ],
+       [
+        2.9167,
+        "half"
+       ],
+       [
+        3.0,
+        "open"
+       ],
+       [
+        3.1667,
+        "half"
+       ],
+       [
+        3.25,
+        "open"
+       ],
+       [
+        3.3333,
+        "half"
+       ],
+       [
+        3.4167,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s4/06_clerk_b.mp3",
+      "dur": 3.4249,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.3333,
+        "half"
+       ],
+       [
+        0.4167,
+        "open"
+       ],
+       [
+        0.5,
+        "half"
+       ],
+       [
+        0.5833,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.9167,
+        "open"
+       ],
+       [
+        1.0,
+        "half"
+       ],
+       [
+        1.0833,
+        "closed"
+       ],
+       [
+        1.1667,
+        "open"
+       ],
+       [
+        1.3333,
+        "half"
+       ],
+       [
+        1.4167,
+        "open"
+       ],
+       [
+        1.5,
+        "closed"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        2.0,
+        "closed"
+       ],
+       [
+        2.5,
+        "open"
+       ],
+       [
+        2.6667,
+        "half"
+       ],
+       [
+        2.75,
+        "open"
+       ],
+       [
+        2.8333,
+        "half"
+       ],
+       [
+        2.9167,
+        "open"
+       ],
+       [
+        3.0833,
+        "half"
+       ],
+       [
+        3.1667,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.2,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "07",
+    "char": "student",
+    "text": "都不用。",
+    "t": 19.726,
+    "audio": "audio/scripts/s4/07_student.mp3",
+    "dur": 1.1494,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "open"
+     ],
+     [
+      0.8333,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s4/07_student.mp3",
+      "dur": 1.1494,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.8333,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "neutral"
+    }
+   },
+   {
+    "id": "08",
+    "char": "clerk",
+    "text": "加十元多一杯綠茶，追蹤哀居送貼紙喔！",
+    "t": 21.2254,
+    "audio": "audio/scripts/s4/08_clerk.mp3",
+    "dur": 3.692,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "closed"
+     ],
+     [
+      0.5833,
+      "half"
+     ],
+     [
+      0.6667,
+      "open"
+     ],
+     [
+      0.8333,
+      "half"
+     ],
+     [
+      1.0,
+      "open"
+     ],
+     [
+      1.1667,
+      "half"
+     ],
+     [
+      1.25,
+      "open"
+     ],
+     [
+      1.3333,
+      "half"
+     ],
+     [
+      1.4167,
+      "open"
+     ],
+     [
+      1.5,
+      "closed"
+     ],
+     [
+      1.6667,
+      "half"
+     ],
+     [
+      1.75,
+      "closed"
+     ],
+     [
+      2.1667,
+      "open"
+     ],
+     [
+      2.4167,
+      "half"
+     ],
+     [
+      2.5,
+      "open"
+     ],
+     [
+      2.5833,
+      "half"
+     ],
+     [
+      2.9167,
+      "open"
+     ],
+     [
+      3.0833,
+      "half"
+     ],
+     [
+      3.25,
+      "open"
+     ],
+     [
+      3.3333,
+      "half"
+     ],
+     [
+      3.4167,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s4/08_clerk.mp3",
+      "dur": 3.692,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "closed"
+       ],
+       [
+        0.5833,
+        "half"
+       ],
+       [
+        0.6667,
+        "open"
+       ],
+       [
+        0.8333,
+        "half"
+       ],
+       [
+        1.0,
+        "open"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.25,
+        "open"
+       ],
+       [
+        1.3333,
+        "half"
+       ],
+       [
+        1.4167,
+        "open"
+       ],
+       [
+        1.5,
+        "closed"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        1.75,
+        "closed"
+       ],
+       [
+        2.1667,
+        "open"
+       ],
+       [
+        2.4167,
+        "half"
+       ],
+       [
+        2.5,
+        "open"
+       ],
+       [
+        2.5833,
+        "half"
+       ],
+       [
+        2.9167,
+        "open"
+       ],
+       [
+        3.0833,
+        "half"
+       ],
+       [
+        3.25,
+        "open"
+       ],
+       [
+        3.3333,
+        "half"
+       ],
+       [
+        3.4167,
+        "closed"
+       ]
+      ]
+     },
+     "b": {
+      "audio": "audio/scripts/s4/08_clerk_b.mp3",
+      "dur": 3.3901,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5833,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "open"
+       ],
+       [
+        0.9167,
+        "half"
+       ],
+       [
+        1.0,
+        "open"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.25,
+        "closed"
+       ],
+       [
+        1.3333,
+        "half"
+       ],
+       [
+        1.5,
+        "closed"
+       ],
+       [
+        1.8333,
+        "open"
+       ],
+       [
+        1.9167,
+        "half"
+       ],
+       [
+        2.0,
+        "open"
+       ],
+       [
+        2.0833,
+        "half"
+       ],
+       [
+        2.25,
+        "open"
+       ],
+       [
+        2.3333,
+        "half"
+       ],
+       [
+        2.4167,
+        "open"
+       ],
+       [
+        2.5,
+        "closed"
+       ],
+       [
+        2.5833,
+        "open"
+       ],
+       [
+        2.6667,
+        "half"
+       ],
+       [
+        3.0833,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "male-qn-jingying",
+     "speed": 1.2,
+     "emotion": "happy"
+    }
+   },
+   {
+    "id": "09",
+    "char": "student",
+    "text": "……老闆，錢放桌上，奶茶你留著自己喝吧！",
+    "t": 25.9674,
+    "audio": "audio/scripts/s4/09_student.mp3",
+    "dur": 4.7717,
+    "cues": [
+     [
+      0.0,
+      "closed"
+     ],
+     [
+      0.25,
+      "half"
+     ],
+     [
+      0.3333,
+      "open"
+     ],
+     [
+      0.4167,
+      "half"
+     ],
+     [
+      0.5,
+      "open"
+     ],
+     [
+      0.6667,
+      "half"
+     ],
+     [
+      0.75,
+      "closed"
+     ],
+     [
+      1.1667,
+      "half"
+     ],
+     [
+      1.25,
+      "open"
+     ],
+     [
+      1.4167,
+      "half"
+     ],
+     [
+      1.5,
+      "open"
+     ],
+     [
+      1.6667,
+      "half"
+     ],
+     [
+      1.75,
+      "open"
+     ],
+     [
+      1.8333,
+      "half"
+     ],
+     [
+      1.9167,
+      "open"
+     ],
+     [
+      2.0833,
+      "closed"
+     ],
+     [
+      2.75,
+      "open"
+     ],
+     [
+      2.9167,
+      "half"
+     ],
+     [
+      3.1667,
+      "open"
+     ],
+     [
+      3.4167,
+      "half"
+     ],
+     [
+      3.6667,
+      "closed"
+     ],
+     [
+      3.75,
+      "half"
+     ],
+     [
+      4.0,
+      "closed"
+     ],
+     [
+      4.0833,
+      "half"
+     ],
+     [
+      4.4167,
+      "closed"
+     ]
+    ],
+    "takes": {
+     "a": {
+      "audio": "audio/scripts/s4/09_student.mp3",
+      "dur": 4.7717,
+      "cues": [
+       [
+        0.0,
+        "closed"
+       ],
+       [
+        0.25,
+        "half"
+       ],
+       [
+        0.3333,
+        "open"
+       ],
+       [
+        0.4167,
+        "half"
+       ],
+       [
+        0.5,
+        "open"
+       ],
+       [
+        0.6667,
+        "half"
+       ],
+       [
+        0.75,
+        "closed"
+       ],
+       [
+        1.1667,
+        "half"
+       ],
+       [
+        1.25,
+        "open"
+       ],
+       [
+        1.4167,
+        "half"
+       ],
+       [
+        1.5,
+        "open"
+       ],
+       [
+        1.6667,
+        "half"
+       ],
+       [
+        1.75,
+        "open"
+       ],
+       [
+        1.8333,
+        "half"
+       ],
+       [
+        1.9167,
+        "open"
+       ],
+       [
+        2.0833,
+        "closed"
+       ],
+       [
+        2.75,
+        "open"
+       ],
+       [
+        2.9167,
+        "half"
+       ],
+       [
+        3.1667,
+        "open"
+       ],
+       [
+        3.4167,
+        "half"
+       ],
+       [
+        3.6667,
+        "closed"
+       ],
+       [
+        3.75,
+        "half"
+       ],
+       [
+        4.0,
+        "closed"
+       ],
+       [
+        4.0833,
+        "half"
+       ],
+       [
+        4.4167,
+        "closed"
+       ]
+      ]
+     }
+    },
+    "tts": {
+     "provider": "fal-ai/minimax/speech-2.8-hd",
+     "voice_id": "female-shaonv",
+     "speed": 1.0,
+     "emotion": "sad"
+    }
+   }
+  ],
+  "clips": [
+   {
+    "char": "student",
+    "action": "walk",
+    "t0": 0.4,
+    "t1": 2.5,
+    "move": {
+     "from": [
+      -1000,
+      0
+     ]
+    }
+   },
+   {
+    "char": "student",
+    "action": "stop",
+    "t0": 2.5,
+    "t1": 2.75
+   },
+   {
+    "char": "clerk",
+    "action": "work",
+    "t0": 0,
+    "t1": 3.85
+   },
+   {
+    "char": "clerk",
+    "action": "turn",
+    "t0": 3.85,
+    "t1": 4.183333
+   },
+   {
+    "char": "clerk",
+    "face": "dumb",
+    "t0": 27.3674,
+    "t1": 32.539
+   },
+   {
+    "char": "cat",
+    "action": "walk",
+    "t0": 8.8,
+    "t1": 19.858823529411765,
+    "move": {
+     "from": [
+      -1880,
+      0
+     ]
+    },
+    "flip": true
+   },
+   {
+    "char": "cat",
+    "action": "sit",
+    "t0": 19.858823529411765,
+    "t1": 20.192156862745097
+   },
+   {
+    "char": "cat",
+    "action": "lick",
+    "t0": 20.192156862745097,
+    "t1": 32.539
+   }
+  ],
+  "blinks": [
+   {
+    "char": "clerk",
+    "t": 1.018,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 2.095,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 3.954,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 5.462,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 8.605,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 8.903,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 13.086,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 13.241,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 17.026,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 17.188,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 20.26,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 20.88,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 23.87,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 24.706,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 27.315,
+    "frames": 2
+   },
+   {
+    "char": "clerk",
+    "t": 28.034,
+    "frames": 2
+   },
+   {
+    "char": "student",
+    "t": 31.291,
+    "frames": 2
+   }
+  ],
+  "camera": [
+   {
+    "t0": 25.74,
+    "t1": 27.44,
+    "zoom": 1.12,
+    "cx": 1010,
+    "cy": 575
+   }
+  ]
+ }
+}

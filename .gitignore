@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.env
+**/out/
+*.tmp
+.DS_Store
+**/raw/gen_log.jsonl
+**/raw/takes/
+
+# review board: notes and approvals of the person reviewing
+board.state.json
+board.state.json.tmp
+board.state.lock
+dist/
+board.agent

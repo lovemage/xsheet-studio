@@ -1,0 +1,8 @@
+# Optional extras for vlog mode (live-action plate + drawn character):
+#   python -m xsheet track / mask, video-plate backgrounds, perspective text, --explode, --alpha
+# The plain 2D animation features only need requirements.txt (numpy, Pillow).
+-r requirements.txt
+opencv-python-headless>=4.9
+# optional: AI foreground cut-out for `python -m xsheet mask --mode rembg`
+# rembg>=2.0
+# onnxruntime>=1.17
