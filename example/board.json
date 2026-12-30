@@ -1,0 +1,21 @@
+{
+ "title": {"en": "Hello, Mina", "zh-TW": "你好，Mina", "zh-CN": "你好，Mina"},
+ "scenes": [
+  {"id": "s01", "title": {"en": "Mina says hello", "zh-TW": "Mina 打招呼", "zh-CN": "Mina 打招呼"}, "sec": 12, "thumb": "media/base.jpg",
+   "steps": {"storyboard": "ok", "prompt": "ok", "video": "review"},
+   "blocks": [
+    {"type": "text", "step": "storyboard", "text": {"en": "Mina waves, explains with her hands and gives a thumbs up. The viewer should like her at once.", "zh-TW": "Mina 揮手、用手勢解釋，最後比讚。觀眾要一眼就喜歡上她。", "zh-CN": "Mina 挥手、用手势解释，最后竖起大拇指。观众要一眼就喜欢上她。"}},
+    {"type": "images", "step": "prompt", "items": [{"src": "media/base.jpg", "caption": "Mina"}]},
+    {"type": "text", "step": "prompt", "text": {"en": "No video model here: this clip is rendered from examples/host-demo.", "zh-TW": "這段沒有用影片模型，是由 examples/host-demo 渲染的。", "zh-CN": "这段没有用视频模型，是由 examples/host-demo 渲染的。"}},
+    {"type": "video", "step": "video", "src": "media/hello.mp4"}]},
+  {"id": "s02", "title": {"en": "Somebody came", "zh-TW": "有人來了", "zh-CN": "有人来了"}, "sec": 8, "thumb": "media/wave.jpg",
+   "steps": {"storyboard": "ok", "prompt": "review"},
+   "blocks": [
+    {"type": "text", "step": "storyboard", "text": {"en": "She thinks she is alone. Then she sees the viewer.", "zh-TW": "她以為只有自己，然後看見了觀眾。", "zh-CN": "她以为只有自己，然后看见了观众。"}},
+    {"type": "images", "step": "prompt", "items": [{"src": "media/base.jpg", "caption": "Mina"}]},
+    {"type": "prompt", "step": "prompt", "file": "prompts/s02.txt", "open": true}]},
+  {"id": "s03", "title": {"en": "Thumbs up", "zh-TW": "比讚", "zh-CN": "竖起大拇指"}, "sec": 5, "thumb": "media/thumbs_up.jpg",
+   "steps": {"storyboard": "work"},
+   "blocks": [{"type": "images", "step": "storyboard", "items": [{"src": "media/thumbs_up.jpg"}]}]}
+ ]
+}
