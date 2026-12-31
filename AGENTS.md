@@ -22,6 +22,7 @@ Choose the lowest-friction mode your environment supports:
 | File | Use it for |
 |---|---|
 | `AGENTS.md` (this file) | Entry point: modes, CLI, REST, browser bridge |
+| `.claude/skills/xsheet/SKILL.md` | **"Use XSheet to make a 2D animation"**: the short route from request to MP4 |
 | `.claude/skills/animation-principles/SKILL.md` | **How to animate**: timing table, easing, arcs, squash, follow-through, accents, acting, sound, verification |
 | `.claude/skills/h-link-film/SKILL.md` | **How to work with the user on a film**: h-link page (`python -m xsheet board`), notes, approvals, `wait` (the user's "Finish notes" wakes you) |
 | `.claude/skills/h-link-game/SKILL.md` | The same for a game: plan, visuals, build, final |
