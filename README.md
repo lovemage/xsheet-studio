@@ -1,6 +1,6 @@
 # XSheet Studio：賽璐珞動畫編輯器
 
-這是 [xsheet-studio](https://github.com/lovemage/xsheet-studio) 裡的賽璐珞動畫編輯器。想在網頁上註記、和 AI Agent 一起做影片或遊戲，請看 [NoteBridge](https://github.com/lovemage/xsheet-studio#readme)。
+這是 [xsheet-studio](https://github.com/lovemage/xsheet-studio) 裡的賽璐珞動畫編輯器。想在網頁上註記、和 AI Agent 一起做影片或遊戲，請看 [h-link](https://github.com/lovemage/xsheet-studio#readme)。
 
 **用 AI 生成的「靜態圖」做出可以精細調整的賽璐珞動畫。**
 不用再對影片生成模型一抽再抽：角色、場景、光線、天氣、走位、劇本全部變成可以拉的滑桿和可以換的模板。

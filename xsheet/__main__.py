@@ -37,9 +37,9 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     if argv[:1] == ["board"]:              # lives in the skill folder, so that folder also works on its own
         import runpy
-        f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".claude", "skills", "notebridge-film", "scripts", "board.py")
+        f = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".claude", "skills", "h-link-film", "scripts", "board.py")
         if not os.path.isfile(f):
-            sys.exit("NoteBridge is not in this package. Get it from https://github.com/lovemage/xsheet-studio (branch notebridge-film or notebridge-game).")
+            sys.exit("h-link is not in this package. Get it from https://github.com/lovemage/xsheet-studio (branch h-link-film or h-link-game).")
         return runpy.run_path(f)["main"](argv[1:])
     ap = argparse.ArgumentParser(prog="python -m xsheet", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)

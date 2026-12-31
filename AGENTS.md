@@ -8,8 +8,8 @@ Choose the lowest-friction mode your environment supports:
 3. **Mode C — Browser / Playwright** *(Recommended when visually driving or recording the editor UI)*
 
 > **Pick the track first.** Animation from still drawings (`project.json`): load `animation-principles` and use Mode A, B or C below.
-> Story film with a video model (Kling, Veo, Runway, Seedance…): load `ai-film-workflow` and `notebridge-film`.
-> Game, or anything else a person has to look at and approve: load `notebridge-game` and start with `python -m xsheet board new <folder> --game`.
+> Story film with a video model (Kling, Veo, Runway, Seedance…): load `ai-film-workflow` and `h-link-film`.
+> Game, or anything else a person has to look at and approve: load `h-link-game` and start with `python -m xsheet board new <folder> --game`.
 
 > **Before you animate anything in `project.json`, load the animation-principles skill** — `.claude/skills/animation-principles/SKILL.md`
 > (Claude Code picks it up automatically; other agents: read the file). Full rationale and starting numbers:
@@ -23,13 +23,13 @@ Choose the lowest-friction mode your environment supports:
 |---|---|
 | `AGENTS.md` (this file) | Entry point: modes, CLI, REST, browser bridge |
 | `.claude/skills/animation-principles/SKILL.md` | **How to animate**: timing table, easing, arcs, squash, follow-through, accents, acting, sound, verification |
-| `.claude/skills/notebridge-film/SKILL.md` | **How to work with the user on a film**: NoteBridge page (`python -m xsheet board`), notes, approvals, `wait` (the user's "Finish notes" wakes you) |
-| `.claude/skills/notebridge-game/SKILL.md` | The same for a game: plan, visuals, build, final |
+| `.claude/skills/h-link-film/SKILL.md` | **How to work with the user on a film**: h-link page (`python -m xsheet board`), notes, approvals, `wait` (the user's "Finish notes" wakes you) |
+| `.claude/skills/h-link-game/SKILL.md` | The same for a game: plan, visuals, build, final |
 | `docs/cel-editor.en.md` (繁中: `docs/cel-editor.md`) | The cel animation editor: quick start, CLI, features |
-| `tools/pack.py` | Builds the separate downloads. After changing `board/` or `scripts/` of notebridge-film run `python tools/pack.py sync` |
+| `tools/pack.py` | Builds the separate downloads. After changing `board/` or `scripts/` of h-link-film run `python tools/pack.py sync` |
 | `.claude/skills/ai-film-workflow/SKILL.md` | Story films made with a video model: references, prompts, checking takes |
-| `examples/notebridge-film` | A small review board for a film, three scenes |
-| `examples/notebridge-game` | The same for a game, with the playable game in `play/index.html` |
+| `examples/h-link-film` | A small review board for a film, three scenes |
+| `examples/h-link-game` | The same for a game, with the playable game in `play/index.html` |
 | `docs/animation-principles.md` | The why and the numbers behind the skill (measured from KANA's BEFORE/AFTER video) |
 | `docs/project-format.md` | Every `project.json` / `variants.json` field |
 | `docs/agent-guide.md` | Copy-paste prompts and tutorials (繁中 / English) |

@@ -1,6 +1,6 @@
 # XSheet Studio: the cel animation editor
 
-This is the cel animation editor of [xsheet-studio](https://github.com/lovemage/xsheet-studio). To review films and games with an AI agent on one page, see [NoteBridge](https://github.com/lovemage/xsheet-studio/blob/main/README.en.md).
+This is the cel animation editor of [xsheet-studio](https://github.com/lovemage/xsheet-studio). To review films and games with an AI agent on one page, see [h-link](https://github.com/lovemage/xsheet-studio/blob/main/README.en.md).
 
 **Turn AI-generated *still images* into cel animation you can actually direct.**
 Stop re-rolling video models: characters, sets, light, weather, blocking and even the script become sliders and swappable templates.

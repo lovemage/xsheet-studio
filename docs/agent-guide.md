@@ -18,9 +18,9 @@
 > 「請先閱讀 `docs/host-mode.md`，參考 `examples/host-demo` 的 `shots.json`，幫我的專案做一個新主持人：＿＿（描述角色）。先用 `gen` 生出基礎圖給我看，我確認後再生其他圖。`host-build` 完成後打開 `out/host_<id>.png` 檢查每一隻手和邊緣，有問題的圖用 `--redo` 重畫。需要付費的 `--yes` 先問我。」
 
 ### 4. 用審片板做影片或遊戲
-> 影片：「請先閱讀 `.claude/skills/ai-film-workflow/SKILL.md` 和 `.claude/skills/notebridge-film/SKILL.md`，幫我做一支＿＿秒的短片，主題是＿＿。每一步都放到審片板，我通過後才做下一步。需要花點數的先問我。」
+> 影片：「請先閱讀 `.claude/skills/ai-film-workflow/SKILL.md` 和 `.claude/skills/h-link-film/SKILL.md`，幫我做一支＿＿秒的短片，主題是＿＿。每一步都放到審片板，我通過後才做下一步。需要花點數的先問我。」
 
-> 遊戲：「請先閱讀 `.claude/skills/notebridge-game/SKILL.md`，參考 `examples/notebridge-game`，幫我做一個小遊戲：＿＿。先把玩法計畫放上審片板，我通過後再出畫面，畫面通過後才寫程式。」
+> 遊戲：「請先閱讀 `.claude/skills/h-link-game/SKILL.md`，參考 `examples/h-link-game`，幫我做一個小遊戲：＿＿。先把玩法計畫放上審片板，我通過後再出畫面，畫面通過後才寫程式。」
 
 ---
 
